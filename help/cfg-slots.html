@@ -24,6 +24,7 @@ Available cards for slots 1-7 are:
 <ul>
   <li>Disk II
   <li>Hard Disk Controller (HDC)
+  <li>Appletini ONE (slot 7 only)
   <li>Printer interface (*)
   <li>Mouse card (*)
   <li>Saturn 128K
@@ -237,5 +238,18 @@ Typically this is inserted into slot 4 or 5.<br>
 Emulates a card for CP/M support, complete with full Z80 emulation.<br>
 <br>
 
+<h3>Appletini ONE</h3>
+<p>Select Appletini ONE in slot 7. Open its options and choose <b>SmartPort disk images...</b> to mount an HDV as unit 1.
+Boot the disk with <b>PR#7</b> from Applesoft. Each of the eight drive positions keeps its own unit number.</p>
+<p>The card starts at native speed. Select a faster CPU speed to accelerate 6502 code.
+Select <b>TURBO</b> to approximate Appletini ONE F1.3.11 performance.
+Select <b>Unlimited</b> to use the speed available on your PC.
+The video scanner and peripheral timers continue to run at the Apple II bus rate.
+A Mockingboard or Phasor access returns the CPU to native speed for 512 cycles.
+A guest write to $C074 can select native speed. Value 3 holds native speed until reset.
+Select <b>Ignore $C074 speed control</b> to keep the configured speed.</p>
+<p>On the IIe, choose <b>Disabled</b>, <b>8 MB</b> (default), or <b>16 MB</b> under <b>RamWorks</b> in the slot 7 options. Apply the change and restart the emulated machine. Appletini supplies the memory when the auxiliary slot is empty or contains an extended 80-column card.
+A standard 1 KB 80-column card and a separate RamWorks III keep their configured memory.
+The optional RAM32 SmartPort volume uses the first free unit and survives an Apple warm reset.</p>
 </body>
 </html>

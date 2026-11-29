@@ -29,6 +29,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "StdAfx.h"
 
 #include "Video.h"
+#include "AppletiniDisplay.h"
 #include "CardManager.h"
 #include "Core.h"
 #include "CPU.h"
@@ -93,14 +94,20 @@ const char* const Video::g_apVideoModeDesc[NUM_VIDEO_MODES] =
 
 //===========================================================================
 
+bool Video::HasAppletiniVideo() const
+{
+	Card* card = GetCardMgr().GetObj(SLOT7);
+	return card && card->QueryType() == CT_Appletini;
+}
+
 UINT Video::GetFrameBufferBorderlessWidth()
 {
-	return HasVidHD() ? kVideoWidthIIgs : kVideoWidthII;
+	return HasExtendedVideo() ? kVideoWidthIIgs : kVideoWidthII;
 }
 
 UINT Video::GetFrameBufferBorderlessHeight()
 {
-	return HasVidHD() ? kVideoHeightIIgs : kVideoHeightII;
+	return HasExtendedVideo() ? kVideoHeightIIgs : kVideoHeightII;
 }
 
 // NB. These border areas are not visible (... and these border areas are unrelated to the 3D border below)
@@ -128,19 +135,19 @@ UINT Video::GetFrameBufferHeight()
 
 UINT Video::GetFrameBufferCentringOffsetX()
 {
-	return HasVidHD() ? ((kVideoWidthIIgs - kVideoWidthII) / 2) : 0;
+	return HasExtendedVideo() ? ((kVideoWidthIIgs - kVideoWidthII) / 2) : 0;
 }
 
 UINT Video::GetFrameBufferCentringOffsetY()
 {
-	return HasVidHD() ? ((kVideoHeightIIgs - kVideoHeightII) / 2) : 0;
+	return HasExtendedVideo() ? ((kVideoHeightIIgs - kVideoHeightII) / 2) : 0;
 }
 
 int Video::GetFrameBufferCentringValue()
 {
 	int value = 0;
 
-	if (HasVidHD())
+	if (HasExtendedVideo())
 	{
 		value -= GetFrameBufferCentringOffsetY() * GetFrameBufferWidth();
 		value += GetFrameBufferCentringOffsetX();
@@ -163,8 +170,16 @@ void Video::VideoReinitialize(bool bInitVideoScannerAddress)
 
 //===========================================================================
 
+void Video::ResetAppletiniVideo()
+{
+    m_appletiniNewVideo = 0;
+    g_uVideoMode &= ~VF_SHR;
+    AppletiniResetDisplay();
+}
+
 void Video::VideoResetState()
 {
+	m_appletiniNewVideo = 0;
 	g_bAltCharSetOffset    = false;
 	g_uVideoMode           = VF_TEXT;
 
@@ -183,6 +198,12 @@ BYTE Video::VideoSetMode(WORD pc, WORD address, BYTE write, BYTE d, ULONG uExecu
 	VidHDCard* vidHD = GetCardMgr().GetVidHDCard();
 
 	address &= 0xFF;
+    if (HasAppletiniVideo())
+    {
+        AppletiniWriteVideoRegister(address, d);
+        if (address == 0x5E || address == 0x5F)
+            AppletiniVideo7Switch(address, (g_uVideoMode & VF_MIXED) != 0, (g_uVideoMode & VF_80COL) != 0);
+    }
 	switch (address)
 	{
 		case 0x00: g_uVideoMode &= ~VF_80STORE; break;
@@ -192,7 +213,10 @@ BYTE Video::VideoSetMode(WORD pc, WORD address, BYTE write, BYTE d, ULONG uExecu
 		case 0x0E: if (!IS_APPLE2) g_bAltCharSetOffset = false; break;	// Alternate char set off
 		case 0x0F: if (!IS_APPLE2) g_bAltCharSetOffset = true;  break;	// Alternate char set on
 		case 0x22: if (vidHD) vidHD->VideoIOWrite(pc, address, write, d, uExecutedCycles); break;	// VidHD IIgs video mode register
-		case 0x29: if (vidHD) vidHD->VideoIOWrite(pc, address, write, d, uExecutedCycles); break;	// VidHD IIgs video mode register
+		case 0x29:
+			if (HasAppletiniVideo()) m_appletiniNewVideo = d;
+			if (vidHD) vidHD->VideoIOWrite(pc, address, write, d, uExecutedCycles);
+			break;	// VidHD IIgs video mode register
 		case 0x34: if (vidHD) vidHD->VideoIOWrite(pc, address, write, d, uExecutedCycles); break;	// VidHD IIgs video mode register
 		case 0x35: if (vidHD) vidHD->VideoIOWrite(pc, address, write, d, uExecutedCycles); break;	// VidHD IIgs video mode register
 		case 0x50: g_uVideoMode &= ~VF_TEXT;  break;
@@ -207,7 +231,7 @@ BYTE Video::VideoSetMode(WORD pc, WORD address, BYTE write, BYTE d, ULONG uExecu
 		case 0x5F: if (!IS_APPLE2) g_uVideoMode &= ~VF_DHIRES; break;
 	}
 
-	if (vidHD && vidHD->IsSHR())
+	if ((HasAppletiniVideo() && (m_appletiniNewVideo & 0xC0) == 0xC0) || (vidHD && vidHD->IsSHR()))
 		g_uVideoMode |= VF_SHR;
 	else
 		g_uVideoMode &= ~VF_SHR;
@@ -221,10 +245,11 @@ BYTE Video::VideoSetMode(WORD pc, WORD address, BYTE write, BYTE d, ULONG uExecu
 		delay = true;
 
 	uint32_t ntscVideoMode = g_uVideoMode;
-	if ((!IS_APPLE2) && (GetCardMgr().QueryAux() == CT_Empty || GetCardMgr().QueryAux() == CT_80Col))	// aux empty or 80col (GH#1341)
+	const SS_CARDTYPE auxType = MemGetEffectiveAuxType();
+	if ((!IS_APPLE2) && (auxType == CT_Empty || auxType == CT_80Col))	// aux empty or 80col (GH#1341)
 	{
 		g_uVideoMode &= ~VF_DHIRES;
-		if (GetCardMgr().QueryAux() == CT_Empty)
+		if (auxType == CT_Empty)
 		{
 			if ((g_uVideoMode & VF_80COL) == 0)
 				g_uVideoMode &= ~VF_80COL_AUX_EMPTY;
@@ -309,6 +334,12 @@ void Video::VideoSaveSnapshot(YamlSaveHelper& yamlSaveHelper)
 	yamlSaveHelper.SaveHexUint32(SS_YAML_KEY_VIDEO_MODE, g_uVideoMode);
 	yamlSaveHelper.SaveUint(SS_YAML_KEY_CYCLES_THIS_FRAME, g_dwCyclesThisFrame);
 	yamlSaveHelper.SaveUint(SS_YAML_KEY_VIDEO_REFRESH_RATE, (UINT)GetVideoRefreshRate());
+	if (HasAppletiniVideo())
+	{
+		YamlSaveHelper::Label appletini(yamlSaveHelper, "Appletini Video:\n");
+		yamlSaveHelper.SaveHexUint8("New Video", m_appletiniNewVideo);
+		AppletiniDisplaySave(yamlSaveHelper);
+	}
 }
 
 void Video::VideoLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
@@ -326,6 +357,13 @@ void Video::VideoLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
 	g_bAltCharSetOffset = yamlLoadHelper.LoadBool(SS_YAML_KEY_ALT_CHARSET);
 	g_uVideoMode = yamlLoadHelper.LoadUint(SS_YAML_KEY_VIDEO_MODE);
 	g_dwCyclesThisFrame = yamlLoadHelper.LoadUint(SS_YAML_KEY_CYCLES_THIS_FRAME);
+	m_appletiniNewVideo = 0;
+	if (yamlLoadHelper.GetSubMap("Appletini Video"))
+	{
+		m_appletiniNewVideo = (BYTE)yamlLoadHelper.LoadUint("New Video");
+		AppletiniDisplayLoad(yamlLoadHelper);
+		yamlLoadHelper.PopMap();
+	}
 
 	yamlLoadHelper.PopMap();
 }
@@ -538,7 +576,8 @@ void Video::Video_MakeScreenShot(FILE *pFile, const VideoScreenShot_e ScreenShot
 	// Buffer Pixel Data
 	// No need to use GetDibBits() since we already have http://msdn.microsoft.com/en-us/library/ms532334.aspx
 	// @reference: "Storing an Image" http://msdn.microsoft.com/en-us/library/ms532340(VS.85).aspx
-	uint32_t* pSrc = (uint32_t*)g_pFramebufferbits;
+	const AppletiniFrame appletini = AppletiniDisplayFrame();
+    uint32_t* pSrc = (uint32_t*)g_pFramebufferbits;
 
 	int xSrc = GetFrameBufferBorderWidth();
 	int ySrc = GetFrameBufferBorderHeight();
@@ -546,7 +585,22 @@ void Video::Video_MakeScreenShot(FILE *pFile, const VideoScreenShot_e ScreenShot
 	pSrc += xSrc;								// Skip left border
 	pSrc += ySrc * GetFrameBufferWidth();		// Skip top border
 
-	if (ScreenShotType == SCREENSHOT_280x192)
+	if (appletini.pixels)
+    {
+        for (UINT y = 0; y < height; ++y)
+        {
+            const uint32_t* row = appletini.pixels + (y * appletini.height / height) * appletini.width;
+            uint8_t* dest = image_data.data() + y * png_scanline_size;
+            for (UINT x = 0; x < width; ++x)
+            {
+                const uint32_t pixel = row[x * appletini.width / width];
+                *dest++ = (pixel >> 16) & 255;
+                *dest++ = (pixel >> 8) & 255;
+                *dest++ = pixel & 255;
+            }
+        }
+    }
+    else if (ScreenShotType == SCREENSHOT_280x192)
 	{
 		pSrc += GetFrameBufferWidth();	// Start on odd scanline (otherwise for 50% scanline mode get an all black image!)
 

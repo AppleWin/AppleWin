@@ -1,0 +1,142 @@
+; Count slot 4 Phasor VIA timer ticks across two CPU loops and a VBL.
+!cpu 6502
+* = $2000
+result = $3000
+t1lo = $c414
+t1hi = $c415
+count = $70c0                ; RAM outside the text and graphics pages.
+
+        jsr $bf00
+        !byte $80                 ; Read the previous run number.
+        !word params
+        bcs idle
+        inc result+32
+        sei
+        bit $c0c8
+        bit $c0c5                ; Phasor native mode, VIA A at $C41x
+        ldy #0
+next:
+        lda switches,y
+        sta $c074
+        ; A Phasor access starts the native-speed timing window. The same
+        ; two reads and NOPs are used by cycle-counted sound-card detectors.
+        bit t1lo
+        sec
+        lda t1lo
+        nop
+        nop
+        sbc t1lo
+        sta result+40,y
+        jsr start_timer
+        ldx #20
+outer: lda #0
+        sta count
+inner: dec count
+        bne inner
+        dex
+        bne outer
+        jsr read_timer
+        sta result+4,y
+        txa
+        sta result+5,y
+        jsr measure_mix
+        sta result+80,y
+        txa
+        sta result+81,y
+        jsr vbl_edge
+        jsr start_timer
+        jsr vbl_edge
+        jsr read_timer
+        sta result+6,y
+        txa
+        sta result+7,y
+        iny
+        iny
+        iny
+        iny
+        cpy #28
+        bne next
+
+        ldx #3
+signal: lda passed,x
+        sta result,x
+        dex
+        bpl signal
+        cli
+        jsr $bf00
+        !byte $81                 ; MLI WRITE_BLOCK
+        !word params
+idle:   jmp idle
+
+start_timer:
+        lda #$ff
+        sta t1lo
+        sta t1hi
+        rts
+read_timer:
+        ; Retry if the counter borrowed while reading its low byte.
+retry:
+        ldx t1hi
+        lda t1lo
+        cpx t1hi
+        bne retry
+        eor #$ff
+        pha
+        txa
+        eor #$ff
+        tax
+        pla
+        rts
+vbl_edge:
+        bit $c019
+        bmi vbl_edge
+visible:
+        bit $c019
+        bpl visible
+        rts
+
+        !align 3,0
+switches:
+        ; Original speed, temporary slow, restore, second slow state,
+        ; restore (low two bits matter), sticky slow, attempted restore.
+        !byte 0,0,0,0, 1,0,0,0, 0,0,0,0, 2,0,0,0
+        !byte $f0,0,0,0, 3,0,0,0, 0,0,0,0
+passed: !text "PASS"
+params: !byte 3,$70
+        !word result,marker_block
+
+        ; Short version of the CPUSPEED diagnostic's RAM-resident workload.
+        ; 48 blocks take 49,151 native clocks, within the VIA timer range.
+measure_mix:
+        jsr start_timer
+        lda #48
+        sta $06
+        lda #0
+        sta $07
+mix_block:
+        ldx #71
+mix:    adc #$27
+        rol
+        eor #$5a
+        bit $06
+        dex
+        bne mix
+mix_end:
+        bit $06
+        nop
+        lda $06
+        sec
+        sbc #1
+        sta $06
+        lda $07
+        sbc #0
+        sta $07
+        ora $06
+        bne mix_block
+mix_block_end:
+        ; Match the instruction-word alignment used to measure both FPGA loops.
+        !if (inner & 3) != 3 { !error "DEC loop alignment changed" }
+        !if (mix & 3) != 3 { !error "CPUSPEED loop alignment changed" }
+        !if >mix != >mix_end { !error "Timed branch crosses a page" }
+        !if >mix_block != >mix_block_end { !error "Timed branch crosses a page" }
+        jmp read_timer

@@ -60,6 +60,7 @@ public:
 		m_imagename.clear();
 		m_fullname.clear();
 		m_strFilenameInZip.clear();
+		m_unavailablePath.clear();
 		m_imagehandle = NULL;
 		m_bWriteProtected = false;
 		//
@@ -77,6 +78,7 @@ public:
 	std::string	m_imagename;	// <FILENAME> (ie. no extension)
 	std::string m_fullname;	// <FILENAME.EXT> or <FILENAME.zip>
 	std::string m_strFilenameInZip;					// ""             or <FILENAME.EXT> [not used]
+	std::string m_unavailablePath;		// Appletini reserves this unit until a configured image becomes available.
 	ImageInfo* m_imagehandle;			// Init'd by HD_Insert() -> ImageOpen()
 	bool m_bWriteProtected;			// Needed for ImageOpen() [otherwise not used]
 	//
@@ -94,7 +96,8 @@ public:
 class HarddiskInterfaceCard : public Card
 {
 public:
-	HarddiskInterfaceCard(UINT slot);
+	HarddiskInterfaceCard(UINT slot, SS_CARDTYPE type = CT_GenericHDD);
+	static bool SupportsDiskImages(SS_CARDTYPE type) { return type == CT_GenericHDD || type == CT_Appletini; }
 	virtual ~HarddiskInterfaceCard();
 
 	virtual void Reset(const bool powerCycle);
@@ -129,6 +132,11 @@ public:
 	static BYTE __stdcall IORead(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExecutedCycles);
 	static BYTE __stdcall IOWrite(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExecutedCycles);
 
+protected:
+	HardDiskDrive& GetDrive(UINT index) { return m_hardDiskDrive[index]; }
+	void SaveSnapshotHDDUnit(YamlSaveHelper& yamlSaveHelper, const UINT unit);
+	bool LoadSnapshotHDDUnit(YamlLoadHelper& yamlLoadHelper, const UINT unit, const UINT version);
+
 private:
 	void CleanupDriveInternal(const int iDrive);
 	void CleanupDrive(const int iDrive);
@@ -145,8 +153,7 @@ private:
 	void SetIdString(std::vector<BYTE>& status, const std::string& idStr);
 	BYTE SmartPortCmdStatus(HardDiskDrive* pHDD, const ULONG nExecutedCycles);
 	UINT GetImageSizeInBlocks(ImageInfo* const pImageInfo, const bool is16bit = false);
-	void SaveSnapshotHDDUnit(YamlSaveHelper& yamlSaveHelper, const UINT unit);
-	bool LoadSnapshotHDDUnit(YamlLoadHelper& yamlLoadHelper, const UINT unit, const UINT version);
+
 
 	//
 

@@ -4,7 +4,7 @@
 #include "../Core.h"
 #include "../CPU.h"
 #include "../Disk.h"
-#include "../Harddisk.h"
+#include "../Appletini.h"
 #include "../Joystick.h"
 #include "../MockingboardDefs.h"
 #include "../ParallelPrinter.h"
@@ -84,6 +84,7 @@ public:
 	UINT m_mouseShowCrosshair;
 	UINT m_mouseRestrictToWindow;
 	bool m_diskII13SectorFirmware[NUM_SLOTS];
+	AppletiniSettings m_appletini;
 	HdcMode m_hdcFirmware[NUM_SLOTS];
 	SlotInfoForMB m_Mockingboard[NUM_SLOTS];
 	SlotInfoForFDC m_slotInfoForFDC[NUM_SLOTS];

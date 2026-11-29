@@ -3,6 +3,7 @@
 #include "StdAfx.h"
 
 #include "RGBMonitor.h"
+#include "AppletiniDisplay.h"
 #include "Memory.h" // MemGetMainPtr() MemGetAuxPtr()
 #include "Interface.h"
 #include "YamlHelper.h"
@@ -619,7 +620,7 @@ void UpdateDHiResCell(int x, int y, uint16_t addr, bgra_t* pVideoAddress, bool u
 {
 	const int xpixel = x * 14;
 
-	uint8_t* pAux = MemGetAuxPtr(addr);
+	uint8_t* pAux = MemGetVideoAuxPtr(addr);
 	uint8_t* pMain = MemGetMainPtr(addr);
 
 	BYTE byteval1 = (x > 0) ? *(pMain - 1) : 0;
@@ -752,7 +753,7 @@ void UpdateDHiResCellRGB(int x, int y, uint16_t addr, bgra_t* pVideoAddress, boo
 	int xoffset = x & 1; // offset to start of the 2 bytes
 	addr -= xoffset;
 
-	uint8_t* pAux = MemGetAuxPtr(addr);
+	uint8_t* pAux = MemGetVideoAuxPtr(addr);
 	uint8_t* pMain = MemGetMainPtr(addr);
 
 	// We need all 28 bits because one 4-bits pixel overlaps two 14-bits cells
@@ -964,7 +965,7 @@ int UpdateDHiRes160Cell (int x, int y, uint16_t addr, bgra_t *pVideoAddress)
 {
 	const int xpixel = x*16;
 
-	uint8_t *pAux = MemGetAuxPtr(addr);
+	uint8_t *pAux = MemGetVideoAuxPtr(addr);
 	uint8_t *pMain = MemGetMainPtr(addr);
 
 	BYTE byteval1 = (x >  0) ? *(pMain-1) : 0;
@@ -995,7 +996,7 @@ int UpdateDHiRes160Cell (int x, int y, uint16_t addr, bgra_t *pVideoAddress)
 	if (xpixel >= 560)	// clip to our 560px display (losing 80 pixels)
 		return 0;
 
-	uint8_t *pAux = MemGetAuxPtr(addr);
+	uint8_t *pAux = MemGetVideoAuxPtr(addr);
 	uint8_t *pMain = MemGetMainPtr(addr);
 
 	BYTE byteval1 = (x >  0) ? *(pMain-1) : 0;
@@ -1044,7 +1045,7 @@ void UpdateLoResCell (int x, int y, uint16_t addr, bgra_t *pVideoAddress)
 // Tested with FT's Ansi Story
 void UpdateDLoResCell (int x, int y, uint16_t addr, bgra_t *pVideoAddress)
 {
-	BYTE auxval = *MemGetAuxPtr(addr);
+	BYTE auxval = *MemGetVideoAuxPtr(addr);
 	const BYTE mainval = *MemGetMainPtr(addr);
 
 	const BYTE auxval_h = auxval >> 4;
@@ -1069,11 +1070,17 @@ void UpdateDLoResCell (int x, int y, uint16_t addr, bgra_t *pVideoAddress)
 // Default BG and FG are usually defined by hardware switches, defaults to black/white
 void UpdateText40ColorCell(int x, int y, uint16_t addr, bgra_t* pVideoAddress, uint8_t bits, uint8_t character)
 {
+    if (GetVideo().HasAppletiniVideo() && AppletiniColoredText())
+    {
+        BYTE colors = AppletiniTextColor();
+        UpdateDuochromeCell(2, 14, pVideoAddress, bits, colors >> 4, colors & 15);
+        return;
+    }
 	uint8_t foreground = g_nRegularTextFG;
 	uint8_t background = g_nRegularTextBG;
 	if (g_nTextFBMode)
 	{
-		const BYTE val = *MemGetAuxPtr(addr);  // RGB cards with F/B text use their own AUX memory!
+		const BYTE val = *MemGetVideoAuxPtr(addr);  // RGB cards with F/B text use their own AUX memory!
 		foreground = val >> 4;
 		background = val & 0x0F;
 	}
@@ -1089,6 +1096,12 @@ void UpdateText40ColorCell(int x, int y, uint16_t addr, bgra_t* pVideoAddress, u
 
 void UpdateText80ColorCell(int x, int y, uint16_t addr, bgra_t* pVideoAddress, uint8_t bits, uint8_t character)
 {
+    if (GetVideo().HasAppletiniVideo() && AppletiniColoredText())
+    {
+        BYTE colors = AppletiniTextColor();
+        UpdateDuochromeCell(2, 7, pVideoAddress, bits, colors >> 4, colors & 15);
+        return;
+    }
 	if (g_RGBVideocard == RGB_Videocard_e::Video7_SL7 && character < 0x80)
 	{
 		// in all 80COL modes, the SL7 videocard renders inverse characters as B&W
@@ -1105,7 +1118,7 @@ void UpdateText80ColorCell(int x, int y, uint16_t addr, bgra_t* pVideoAddress, u
 void UpdateHiResDuochromeCell(int x, int y, uint16_t addr, bgra_t* pVideoAddress)
 {
 	BYTE bits = *MemGetMainPtrWithLC(addr);
-	BYTE val = *MemGetAuxPtr(addr);
+	BYTE val = *MemGetVideoAuxPtr(addr);
 	const uint8_t foreground = val >> 4;
 	const uint8_t background = val & 0x0F;
 

@@ -87,6 +87,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "StdAfx.h"
 
 #include "CPU.h"
+#include <chrono>
 #include "Core.h"
 #include "CardManager.h"
 #include "Memory.h"
@@ -440,6 +441,175 @@ static __forceinline bool NMI(ULONG& uExecutedCycles, bool& flagc, bool& flagn, 
 #endif
 }
 
+// CPU instructions consume fractional Apple II bus cycles under acceleration.
+// All I/O handlers, the scanner, VIA timers and audio continue to use bus cycles.
+static UINT g_appletiniTargetHz = 0;
+static uint32_t g_appletiniBusStep = 0; // 32-bit fraction; zero means one whole cycle
+static uint32_t g_appletiniBusFraction = 0;
+// Appletini firmware enables this native-speed window for a Mockingboard or
+// Phasor slot. Each completed slot access restarts the window.
+static constexpr UINT kAppletiniSoundSlotCycles = 512;
+static UINT g_appletiniSlotSlowCycles = 0;
+static bool g_appletiniSoundSlotAccess = false;
+static UINT g_appletiniBusAccesses = 0;
+static double g_appletiniBaseHz = 0;
+static double g_appletiniAdaptiveHz = 33333333.0;
+static double g_appletiniSampleSeconds = 0;
+static uint32_t g_appletiniSampleCycles = 0;
+static uint32_t g_appletiniSampleNativeCycles = 0;
+
+// Instruction timing tags for the FPGA's 64 four-byte cache words.
+static WORD g_appletiniTurboTags[64] = {};
+static UINT g_appletiniTurboTicks = 0;
+
+// Approximate F1.3.11 TURBO execution in 133 1/3 MHz fabric clocks.
+// A prefetched opcode takes one clock. Most immediate operands fuse with
+// the fetch. ADC/SBC take a second clock. A cached data access takes two
+// clocks, and an indirect address needs two additional pointer reads.
+static void AppletiniTurboFetch(WORD pc, BYTE opcode)
+{
+	static constexpr BYTE ticks[256] = {
+		13,  7,  1,  1,  5,  3,  5,  1,  3,  1,  1,  1,  7,  3,  7,  1, // 00-0F
+		 1,  7,  7,  1,  5,  3,  5,  1,  1,  3,  1,  1,  7,  3,  5,  1, // 10-1F
+		10,  7,  1,  1,  3,  3,  5,  1,  3,  1,  1,  1,  3,  3,  7,  1, // 20-2F
+		 1,  7,  7,  1,  3,  3,  5,  1,  1,  3,  1,  1,  3,  3,  5,  1, // 30-3F
+		 9,  7,  1,  1,  3,  3,  5,  1,  3,  1,  1,  1,  3,  3,  7,  1, // 40-4F
+		 1,  7,  7,  1,  3,  3,  5,  1,  1,  3,  3,  1,  3,  3,  5,  1, // 50-5F
+		 6,  7,  1,  1,  3,  3,  5,  1,  3,  2,  1,  1,  8,  3,  7,  1, // 60-6F
+		 1,  7,  7,  1,  3,  3,  5,  1,  1,  3,  3,  1,  8,  3,  5,  1, // 70-7F
+		 1,  7,  1,  1,  3,  3,  3,  1,  1,  1,  1,  1,  3,  3,  3,  1, // 80-8F
+		 1,  7,  7,  1,  3,  3,  3,  1,  1,  3,  1,  1,  3,  3,  3,  1, // 90-9F
+		 1,  7,  1,  1,  3,  3,  3,  1,  1,  1,  1,  1,  3,  3,  3,  1, // A0-AF
+		 1,  7,  7,  1,  3,  3,  3,  1,  1,  3,  1,  1,  3,  3,  3,  1, // B0-BF
+		 1,  7,  1,  1,  3,  3,  5,  1,  1,  1,  1,  1,  3,  3,  7,  1, // C0-CF
+		 1,  7,  7,  1,  3,  3,  5,  1,  1,  3,  3,  1,  3,  3,  5,  1, // D0-DF
+		 1,  7,  1,  1,  3,  3,  5,  1,  1,  2,  1,  1,  3,  3,  7,  1, // E0-EF
+		 1,  7,  7,  1,  3,  3,  5,  1,  1,  3,  3,  1,  3,  3,  5,  1, // F0-FF
+	};
+	g_appletiniTurboTicks = ticks[opcode];
+	// Code in zero page, the stack or the I/O region cannot use prefetch.
+	if (pc < 0x200 || (pc & 0xf000) == 0xc000)
+	{
+		g_appletiniTurboTicks += 3;
+		return;
+	}
+	const WORD tag = (pc >> 2) + 1; // zero marks an empty set
+	const UINT set = ((pc >> 2) ^ (pc >> 8) ^ ((pc >> 14) << 1)) & 63;
+	// A cold fetch takes four fabric clocks from capture to retirement.
+	if (g_appletiniTurboTags[set] != tag)
+	{
+		g_appletiniTurboTags[set] = tag;
+		g_appletiniTurboTicks += 3;
+	}
+}
+
+static void UpdateAppletiniBusStep()
+{
+	double cpuHz = g_appletiniTargetHz;
+	if (g_appletiniTargetHz == kAppletiniTurbo)
+		cpuHz = 400e6 / 3;
+	else if (g_appletiniTargetHz == UINT_MAX)
+		cpuHz = g_appletiniAdaptiveHz;
+	g_appletiniBusStep = cpuHz > g_appletiniBaseHz
+		? static_cast<uint32_t>((4294967296.0 * g_appletiniBaseHz) / cpuHz) : 0;
+}
+
+void CpuSetAppletiniClock(UINT targetHz)
+{
+	if (g_appletiniTargetHz == kAppletiniTurbo && targetHz != kAppletiniTurbo)
+		memset(g_appletiniTurboTags, 0, sizeof(g_appletiniTurboTags));
+	g_appletiniTargetHz = targetHz;
+	g_appletiniBaseHz = Get6502BaseClock();
+	g_appletiniSampleSeconds = 0;
+	g_appletiniSampleCycles = 0;
+	g_appletiniSampleNativeCycles = 0;
+	UpdateAppletiniBusStep();
+}
+
+void CpuAccessAppletiniSoundSlot()
+{
+	if (g_appletiniBusStep && GetActiveCpu() != CPU_Z80)
+		g_appletiniSoundSlotAccess = true;
+}
+
+// The slot 7 device-select registers use the motherboard bus, even when
+// SmartPort ROM and FIFO transfers are served locally by the accelerator.
+void CpuAccessAppletiniBus()
+{
+	if (g_appletiniBusStep && GetActiveCpu() != CPU_Z80)
+		++g_appletiniBusAccesses;
+}
+
+// VIA accesses can sample partway through an instruction. Split the TURBO
+// fabric time proportionally across the CPU cycles that run at full speed.
+static uint64_t AppletiniElapsedPhase(UINT cpuCycles, UINT elapsedCycles, UINT nativeCycles, UINT ticks, uint32_t step)
+{
+	const UINT fastCycles = elapsedCycles - nativeCycles;
+	uint64_t fastPhase = uint64_t(fastCycles) * step;
+	if (fastCycles && ticks != cpuCycles)
+	{
+		fastPhase = uint64_t(ticks) * step;
+		if (fastCycles != cpuCycles)
+			fastPhase = fastPhase * fastCycles / cpuCycles;
+	}
+	return g_appletiniBusFraction + (uint64_t(nativeCycles) << 32) + fastPhase;
+}
+
+// Time of a VIA register access within the current instruction. This is a
+// peek at the phase; the instruction loop advances it once on completion.
+UINT CpuGetPeripheralCycleOffset(UINT cpuCycles, bool beforeLastCycle)
+{
+	const UINT elapsed = beforeLastCycle && cpuCycles ? cpuCycles - 1 : cpuCycles;
+	if (!g_appletiniBusStep || GetActiveCpu() == CPU_Z80)
+		return elapsed;
+	const UINT nativeCycles = (std::min)(elapsed, g_appletiniSlotSlowCycles);
+	const UINT ticks = g_appletiniTargetHz == kAppletiniTurbo ? g_appletiniTurboTicks : cpuCycles;
+	return static_cast<UINT>(AppletiniElapsedPhase(cpuCycles, elapsed, nativeCycles, ticks, g_appletiniBusStep) >> 32);
+}
+
+static __forceinline ULONG AppletiniBusCycles(ULONG cpuCycles, uint32_t step, bool turbo, BYTE opcode)
+{
+	const UINT slowCycles = (std::min)(UINT(cpuCycles), g_appletiniSlotSlowCycles);
+	const UINT nativeCycles = (std::min)(UINT(cpuCycles), slowCycles + g_appletiniBusAccesses);
+	g_appletiniBusAccesses = 0;
+	g_appletiniSlotSlowCycles = g_appletiniSoundSlotAccess
+		? kAppletiniSoundSlotCycles : g_appletiniSlotSlowCycles - slowCycles;
+	g_appletiniSoundSlotAccess = false;
+	if (nativeCycles && g_appletiniTargetHz == UINT_MAX)
+		g_appletiniSampleNativeCycles += nativeCycles;
+	if (!step)
+		return cpuCycles;
+	const bool takenBranch = ((opcode & 0x1f) == 0x10 || opcode == 0x80) && cpuCycles >= 3;
+	const UINT ticks = turbo ? g_appletiniTurboTicks + takenBranch : cpuCycles;
+	const uint64_t elapsed = AppletiniElapsedPhase(cpuCycles, cpuCycles, nativeCycles, ticks, step);
+	g_appletiniBusFraction = static_cast<uint32_t>(elapsed);
+	return static_cast<ULONG>(elapsed >> 32);
+}
+
+// Sample batches, outside the instruction loop. Leave time for presentation
+// and sound while keeping one second of bus time per second of host time.
+static void CalibrateAppletiniClock(uint32_t busCycles, double seconds)
+{
+	g_appletiniSampleSeconds += seconds;
+	g_appletiniSampleCycles += busCycles;
+	if (g_appletiniSampleCycles < g_appletiniBaseHz / 10 || g_appletiniSampleSeconds <= 0)
+		return;
+	// Time spent running at the sound-slot rate represents one CPU cycle
+	// per bus cycle. Treating it as accelerated work inflates the target
+	// clock during playback and stalls the host when playback stops.
+	const UINT nativeCycles = (std::min)(g_appletiniSampleCycles, g_appletiniSampleNativeCycles);
+	const double fastBusCycles = g_appletiniSampleCycles - nativeCycles;
+	const double cpuCycles = nativeCycles + fastBusCycles * (g_appletiniAdaptiveHz / g_appletiniBaseHz);
+	const double cpuHz = cpuCycles / g_appletiniSampleSeconds;
+	const double ratio = (std::max)(0.5, (std::min)(2.0, 0.80 * cpuHz / g_appletiniAdaptiveHz));
+	g_appletiniAdaptiveHz = (std::max)(g_appletiniBaseHz, (std::min)(double(UINT_MAX - 1),
+		g_appletiniAdaptiveHz * ratio));
+	g_appletiniSampleCycles = 0;
+	g_appletiniSampleNativeCycles = 0;
+	g_appletiniSampleSeconds = 0;
+	UpdateAppletiniBusStep();
+}
+
 static __forceinline void CheckSynchronousInterruptSources(UINT cycles, ULONG uExecutedCycles)
 {
 	g_SynchronousEventMgr.Update(cycles, uExecutedCycles);
@@ -735,7 +905,15 @@ uint32_t CpuExecute(const uint32_t uCycles, const bool bVideoUpdate)
 	// uCycles:
 	//  =0  : Do single step
 	//  >0  : Do multi-opcode emulation
+	if (g_appletiniTargetHz && g_appletiniBaseHz != Get6502BaseClock())
+		CpuSetAppletiniClock(g_appletiniTargetHz);
+	const bool calibrate = g_appletiniTargetHz == UINT_MAX && uCycles && g_nAppMode == MODE_RUNNING;
+	using Clock = std::chrono::steady_clock;
+	const auto start = calibrate ? Clock::now() : Clock::time_point{};
+	g_appletiniBusAccesses = 0;	// Discard accesses made by the debugger between CPU slices.
 	const uint32_t uExecutedCycles = InternalCpuExecute(uCycles, bVideoUpdate);
+	if (calibrate && g_appletiniTargetHz == UINT_MAX)
+		CalibrateAppletiniClock(uExecutedCycles, std::chrono::duration<double>(Clock::now() - start).count());
 
 	// Update 6522s (NB. Do this before updating g_nCumulativeCycles below)
 	// . Ensures that 6522 regs are up-to-date for any potential save-state
@@ -797,6 +975,9 @@ void CpuDestroy()
 
 void CpuReset()
 {
+	memset(g_appletiniTurboTags, 0, sizeof(g_appletiniTurboTags));
+	g_appletiniSlotSlowCycles = 0;
+	g_appletiniSoundSlotAccess = false;
 	_ASSERT(mem != NULL);
 
 	// 7 cycles
@@ -943,6 +1124,22 @@ void CpuSaveSnapshot(YamlSaveHelper& yamlSaveHelper)
 	yamlSaveHelper.SaveHexUint16(SS_YAML_KEY_REGPC, regs.pc);
 	yamlSaveHelper.SaveHexUint64(SS_YAML_KEY_CUMULATIVE_CYCLES, g_nCumulativeCycles);
 	yamlSaveHelper.SaveBool(SS_YAML_KEY_IRQ_DEFER_1_OPCODE, g_irqDefer1Opcode);
+	if (GetCardMgr().QuerySlot(SLOT7) == CT_Appletini)
+	{
+		YamlSaveHelper::Label clock(yamlSaveHelper, "Appletini Clock:\n");
+		if (g_appletiniTargetHz == kAppletiniTurbo)
+		{
+			YamlSaveHelper::Label cache(yamlSaveHelper, "TURBO Fetch Tags:\n");
+			yamlSaveHelper.SaveMemory(reinterpret_cast<BYTE*>(g_appletiniTurboTags), sizeof(g_appletiniTurboTags));
+		}
+		yamlSaveHelper.SaveUint("Bus Phase", g_appletiniBusFraction);
+		yamlSaveHelper.SaveUint("Adaptive Hz", static_cast<UINT>(g_appletiniAdaptiveHz));
+		if (g_appletiniSlotSlowCycles)
+		{
+			YamlSaveHelper::Label window(yamlSaveHelper, "Sound Slot Slowdown:\n");
+			yamlSaveHelper.SaveUint("Cycles Remaining", g_appletiniSlotSlowCycles);
+		}
+	}
 }
 
 void CpuLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
@@ -970,6 +1167,29 @@ void CpuLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
 
 	if (version >= 5)
 		g_irqDefer1Opcode = yamlLoadHelper.LoadBool(SS_YAML_KEY_IRQ_DEFER_1_OPCODE);
+
+	memset(g_appletiniTurboTags, 0, sizeof(g_appletiniTurboTags));
+	g_appletiniBusFraction = 0;
+	g_appletiniSlotSlowCycles = 0;
+	g_appletiniSoundSlotAccess = false;
+	g_appletiniAdaptiveHz = 33333333.0;
+	if (yamlLoadHelper.GetSubMap("Appletini Clock"))
+	{
+		if (yamlLoadHelper.GetSubMap("TURBO Fetch Tags"))
+		{
+			yamlLoadHelper.LoadMemory(reinterpret_cast<BYTE*>(g_appletiniTurboTags), sizeof(g_appletiniTurboTags));
+			yamlLoadHelper.PopMap();
+		}
+		g_appletiniBusFraction = yamlLoadHelper.LoadUint("Bus Phase");
+		if (yamlLoadHelper.GetSubMap("Sound Slot Slowdown"))
+		{
+			g_appletiniSlotSlowCycles = (std::min)(kAppletiniSoundSlotCycles, yamlLoadHelper.LoadUint("Cycles Remaining"));
+			yamlLoadHelper.PopMap();
+		}
+		g_appletiniAdaptiveHz = (std::max)(Get6502BaseClock(), double(yamlLoadHelper.LoadUint("Adaptive Hz")));
+		yamlLoadHelper.PopMap();
+	}
+	UpdateAppletiniBusStep();
 
 	yamlLoadHelper.PopMap();
 }

@@ -43,6 +43,12 @@ void	CpuNmiReset();
 void	CpuNmiAssert(eIRQSRC Device);
 void	CpuNmiDeassert(eIRQSRC Device);
 void    CpuReset();
+// Persisted Appletini speed choices. Zero selects native, UINT_MAX selects Unlimited.
+constexpr UINT kAppletiniTurbo = UINT_MAX - 1;
+void CpuSetAppletiniClock(UINT targetHz);
+void CpuAccessAppletiniSoundSlot();
+void CpuAccessAppletiniBus();
+UINT CpuGetPeripheralCycleOffset(UINT cpuCycles, bool beforeLastCycle = false);
 void    CpuSaveSnapshot(class YamlSaveHelper& yamlSaveHelper);
 void    CpuLoadSnapshot(class YamlLoadHelper& yamlLoadHelper, UINT version);
 
