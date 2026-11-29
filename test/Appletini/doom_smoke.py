@@ -19,7 +19,11 @@ from PIL import Image, ImageChops
 
 from slot7_boot import close_emulator, frame_window, message, snapshot_main_memory, start_emulator
 
-IMAGE_HASH = "b5568227b1b0f37efb7b46e143d20b3350970ba17c763a408fe79f40455996c1"
+# These builds use the same guest addresses below.
+IMAGE_HASHES = {
+    "b5568227b1b0f37efb7b46e143d20b3350970ba17c763a408fe79f40455996c1",  # development DOOM.hdv
+    "cfa0a51729b63b297c440fe7e9203b5313438a54931e75887cfa4fe2b6a34885",  # release 1.3.9 DOOM-GS.hdv
+}
 ADDRESSES = {
     "G_GAMESTATE": 0x1DBA, "G_GAMEMAP": 0x1DBE, "G_GAMETIC": 0x1DC0,
     "G_MENUACTIVE": 0x1E6B, "G_USERGAME": 0x1E02, "G_DEMOPLAY": 0x1E06,
@@ -29,7 +33,7 @@ ADDRESSES = {
 
 def symbols(image, directory):
     if directory is None:
-        if hashlib.sha256(image.read_bytes()).hexdigest() != IMAGE_HASH:
+        if hashlib.sha256(image.read_bytes()).hexdigest() not in IMAGE_HASHES:
             raise ValueError("Supply --symbols for the layout of this DOOM.hdv")
         return ADDRESSES
     source = "\n".join((directory / name).read_text() for name in ("lgame.inc", "rlayout.inc"))
