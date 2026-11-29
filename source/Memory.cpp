@@ -859,6 +859,7 @@ static struct SlotInfo
 {
 	iofunction IOReadCx;
 	iofunction IOWriteCx;
+	iofunction IOExpansion;
 	LPVOID parameters;
 	BYTE* expansionRom;
 } g_SlotInfo[NUM_SLOTS] = { 0 };
@@ -1080,6 +1081,11 @@ static BYTE __stdcall IO_Cxxx(WORD programcounter, WORD address, BYTE write, BYT
 		}
 	}
 
+	// A selected card can overlay registers on its expansion ROM. $CFFF releases it.
+	if (address >= FIRMWARE_EXPANSION_BEGIN && address < FIRMWARE_EXPANSION_END &&
+		g_eExpansionRomType == eExpRomPeripheral && g_SlotInfo[g_uPeripheralRomSlot].IOExpansion)
+		return g_SlotInfo[g_uPeripheralRomSlot].IOExpansion(programcounter, address, write, value, nExecutedCycles);
+
 	if ((g_eExpansionRomType == eExpRomNull) && (address >= FIRMWARE_EXPANSION_BEGIN))
 		return IO_Null(programcounter, address, write, value, nExecutedCycles);
 
@@ -1142,18 +1148,19 @@ static void InitIoHandlers()
 	{
 		g_SlotInfo[i].IOReadCx = IO_Cxxx;
 		g_SlotInfo[i].IOWriteCx = IO_Cxxx;
+		g_SlotInfo[i].IOExpansion = NULL;
 		g_SlotInfo[i].parameters = NULL;
 		g_SlotInfo[i].expansionRom = NULL;
 	}
 }
 
 // All slots [0..7] must register their handlers
-void RegisterIoHandler(UINT uSlot, iofunction IOReadC0, iofunction IOWriteC0, iofunction IOReadCx, iofunction IOWriteCx, LPVOID lpSlotParameter, BYTE* pExpansionRom)
+void RegisterIoHandler(UINT uSlot, iofunction IOReadC0, iofunction IOWriteC0, iofunction IOReadCx, iofunction IOWriteCx, LPVOID lpSlotParameter, BYTE* pExpansionRom, iofunction IOExpansion)
 {
 	_ASSERT(uSlot < NUM_SLOTS);
 	g_SlotInfo[uSlot].parameters = lpSlotParameter;
 
-	// What about [$C80x..$CFEx]? - Do any cards use this as I/O memory?
+	g_SlotInfo[uSlot].IOExpansion = IOExpansion;
 	g_SlotInfo[uSlot].expansionRom = pExpansionRom;
 
 	if (IOReadC0 == NULL)	IOReadC0 = IO_Null;

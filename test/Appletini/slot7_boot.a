@@ -1,0 +1,134 @@
+; Runs under ProDOS at $2000. The host supplies block numbers in a private HDV.
+; The first launch feeds PR#7 through the Applesoft keyboard vector. Only the
+; second .SYSTEM launch can write the success record after a guest readback.
+!cpu 6502
+* = $2000
+mli = $bf00
+buf = $3000
+
+start:
+        jsr mli
+        !byte $80                ; READ_BLOCK
+        !word marker_params
+        bcs halt
+        ldx #4
+check_arm:
+        lda buf,x
+        cmp armed,x
+        bne first_boot
+        dex
+        bpl check_arm
+        jmp test_slot
+
+first_boot:
+        ldx #4
+arm:    lda armed,x
+        sta buf,x
+        dex
+        bpl arm
+        jsr write_marker
+        bcs halt
+        ; Switch from ProDOS language-card RAM to the Applesoft ROM, then
+        ; use its ordinary immediate-line input and PR# command.
+        bit $c082
+        jsr $fe93                ; SETVID
+        lda #<read_key
+        sta $38
+        lda #>read_key
+        sta $39
+        jmp $e000                ; Applesoft cold start
+
+read_key:
+        lda command
+        inc read_key+1
+        rts
+command: !byte $d0,$d2,$a3,$b7,$8d   ; PR#7, Return
+halt:   jmp halt
+armed:  !text "ARMED"
+
+test_slot:
+        ; This DIB distinguishes Appletini from AppleWin's generic disk card.
+        lda $c700
+        jsr $c70d
+        !byte 0                 ; SmartPort STATUS, controller GETDIB
+        !word dib_params
+        bcs bad_dib
+        ldx #11
+name:   lda buf+9,x
+        cmp controller,x
+        bne bad_dib
+        dex
+        bpl name
+
+        ldx #0
+pattern:
+        txa
+        eor #$a5
+        sta buf,x
+        eor #$ff
+        sta buf+$100,x
+        inx
+        bne pattern
+        jsr mli
+        !byte $81                ; WRITE_BLOCK
+        !word data_params
+        bcs bad_write
+        ldx #0
+        lda #0
+erase:  sta buf,x
+        sta buf+$100,x
+        inx
+        bne erase
+        jsr mli
+        !byte $80                ; READ_BLOCK
+        !word data_params
+        bcs bad_read
+        ldx #0
+verify: txa
+        eor #$a5
+        cmp buf,x
+        bne bad_data
+        eor #$ff
+        cmp buf+$100,x
+        bne bad_data
+        inx
+        bne verify
+
+        lda #'P'
+        ldx #'A'
+        ldy #'S'
+        sta buf
+        stx buf+1
+        sty buf+2
+        sty buf+3
+        jsr write_marker
+        jmp halt
+
+bad_dib:   ldx #'I'
+        bne failure
+bad_write: ldx #'W'
+        bne failure
+bad_read:  ldx #'R'
+        bne failure
+bad_data:  ldx #'V'
+failure: sta buf+2              ; error code or mismatching value
+        stx buf+1
+        lda #'!'
+        sta buf
+        jsr write_marker
+        jmp halt
+
+write_marker:
+        jsr mli
+        !byte $81
+        !word marker_params
+        rts
+
+controller: !text "Appletini SP"
+marker_params: !byte 3,$70
+        !word buf,marker_block
+data_params: !byte 3,$70
+        !word buf,data_block
+dib_params: !byte 3,0
+        !word buf
+        !byte 3

@@ -94,7 +94,8 @@ public:
 class HarddiskInterfaceCard : public Card
 {
 public:
-	HarddiskInterfaceCard(UINT slot);
+	HarddiskInterfaceCard(UINT slot, SS_CARDTYPE type = CT_GenericHDD);
+	static bool SupportsDiskImages(SS_CARDTYPE type) { return type == CT_GenericHDD || type == CT_Appletini; }
 	virtual ~HarddiskInterfaceCard();
 
 	virtual void Reset(const bool powerCycle);
@@ -129,6 +130,11 @@ public:
 	static BYTE __stdcall IORead(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExecutedCycles);
 	static BYTE __stdcall IOWrite(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExecutedCycles);
 
+protected:
+	HardDiskDrive& GetDrive(UINT index) { return m_hardDiskDrive[index]; }
+	void SaveSnapshotHDDUnit(YamlSaveHelper& yamlSaveHelper, const UINT unit);
+	bool LoadSnapshotHDDUnit(YamlLoadHelper& yamlLoadHelper, const UINT unit, const UINT version);
+
 private:
 	void CleanupDriveInternal(const int iDrive);
 	void CleanupDrive(const int iDrive);
@@ -145,8 +151,7 @@ private:
 	void SetIdString(std::vector<BYTE>& status, const std::string& idStr);
 	BYTE SmartPortCmdStatus(HardDiskDrive* pHDD, const ULONG nExecutedCycles);
 	UINT GetImageSizeInBlocks(ImageInfo* const pImageInfo, const bool is16bit = false);
-	void SaveSnapshotHDDUnit(YamlSaveHelper& yamlSaveHelper, const UINT unit);
-	bool LoadSnapshotHDDUnit(YamlLoadHelper& yamlLoadHelper, const UINT unit, const UINT version);
+
 
 	//
 

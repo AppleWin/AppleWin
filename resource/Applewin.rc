@@ -436,6 +436,8 @@ END
 IDR_DISK2_13SECTOR_FW   FIRMWARE                "DISK2-13sector.rom"
 IDR_DISK2_16SECTOR_FW   FIRMWARE                "DISK2.rom"
 IDR_SSC_FW              FIRMWARE                "SSC.rom"
+IDR_APPLETINI_C700      FIRMWARE                "Appletini_C700.rom"
+IDR_APPLETINI_C800      FIRMWARE                "Appletini_C800.rom"
 IDR_HDDRVR_FW           FIRMWARE                "Hddrvr.bin"
 IDR_HDDRVR_V2_FW        FIRMWARE                "Hddrvr-v2.bin"
 IDR_HDC_SMARTPORT_FW    FIRMWARE                "HDC-SmartPort.bin"

@@ -61,6 +61,9 @@
     <ClCompile Include="source\DiskImageHelper.cpp">
       <Filter>Source Files\Disk</Filter>
     </ClCompile>
+    <ClCompile Include="source\Appletini.cpp">
+      <Filter>Source Files\Disk</Filter>
+    </ClCompile>
     <ClCompile Include="source\Harddisk.cpp">
       <Filter>Source Files\Disk</Filter>
     </ClCompile>
@@ -361,6 +364,12 @@
       <Filter>Source Files\Disk</Filter>
     </ClInclude>
     <ClInclude Include="source\DiskLog.h">
+      <Filter>Source Files\Disk</Filter>
+    </ClInclude>
+    <ClInclude Include="source\Appletini.h">
+      <Filter>Source Files\Disk</Filter>
+    </ClInclude>
+    <ClInclude Include="source\AppletiniSmartPort.h">
       <Filter>Source Files\Disk</Filter>
     </ClInclude>
     <ClInclude Include="source\Harddisk.h">
@@ -770,6 +779,12 @@
       <Filter>Resource Files</Filter>
     </None>
     <None Include="resource\Freezes_Non-autostart_F8_Rom.rom">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="resource\Appletini_C700.rom">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="resource\Appletini_C800.rom">
       <Filter>Resource Files</Filter>
     </None>
     <None Include="resource\Hddrvr.bin">

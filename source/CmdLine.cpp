@@ -215,6 +215,10 @@ bool ProcessCmdLine(LPSTR lpCmdLine)
 					g_cmdLine.slotInfo[slot].card = CT_Disk2;
 					g_cmdLine.slotInfo[slot].isDiskII13 = true;
 				}
+				else if (slot == SLOT7 && strcmp(lpCmdLine, "appletini") == 0)
+				{
+					g_cmdLine.slotInfo[slot].card = CT_Appletini;
+				}
 				else if (strcmp(lpCmdLine, "hdc") == 0)
 				{
 					g_cmdLine.slotInfo[slot].card = CT_GenericHDD;

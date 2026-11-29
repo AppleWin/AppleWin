@@ -152,8 +152,8 @@ Overview
 
 
 
-HarddiskInterfaceCard::HarddiskInterfaceCard(UINT slot) :
-	Card(CT_GenericHDD, slot), m_userNumBlocks(0), m_isFirmwareV1or2(false), m_useHdcFirmwareV1(false), m_useHdcFirmwareV2(false)
+HarddiskInterfaceCard::HarddiskInterfaceCard(UINT slot, SS_CARDTYPE type) :
+	Card(type, slot), m_userNumBlocks(0), m_isFirmwareV1or2(false), m_useHdcFirmwareV1(false), m_useHdcFirmwareV2(false)
 {
 	if (m_slot == SLOT0)
 		ThrowErrorInvalidSlot();
@@ -356,7 +356,7 @@ void HarddiskInterfaceCard::SaveLastDiskImage(const int drive)
 		return;
 
 	std::string regSection = RegGetConfigSlotSection(m_slot);
-	RegSaveValue(regSection.c_str(), REGVALUE_CARD_TYPE, true, CT_GenericHDD);
+	RegSaveValue(regSection.c_str(), REGVALUE_CARD_TYPE, true, QueryType());
 
 	const std::string regKey = std::string(REGVALUE_LAST_HARDDISK_) + (char)('1' + drive);
 	const std::string& pathName = HarddiskGetFullPathName(drive);

@@ -839,7 +839,7 @@ void Win32Frame::DrawStatusArea(HDC passdc, int drawflags)
 	const bool bCaps = KeybGetCapsStatus();
 
 	Disk_Status_e eHardDriveStatus = DISK_STATUS_OFF;
-	if (GetCardMgr().QuerySlot(SLOT7) == CT_GenericHDD)
+	if (HarddiskInterfaceCard::SupportsDiskImages(GetCardMgr().QuerySlot(SLOT7)))
 		dynamic_cast<HarddiskInterfaceCard&>(GetCardMgr().GetRef(SLOT7)).GetLightStatus(&eHardDriveStatus);
 
 	if (g_bIsFullScreen)
@@ -859,7 +859,7 @@ void Win32Frame::DrawStatusArea(HDC passdc, int drawflags)
 				FrameDrawDiskStatus(dc);
 			}
 
-			if (GetCardMgr().QuerySlot(SLOT7) == CT_GenericHDD)
+			if (HarddiskInterfaceCard::SupportsDiskImages(GetCardMgr().QuerySlot(SLOT7)))
 			{
 				SetTextAlign(dc, TA_RIGHT | TA_TOP);
 				SetTextColor(dc, g_aDiskFullScreenColorsLED[eHardDriveStatus]);

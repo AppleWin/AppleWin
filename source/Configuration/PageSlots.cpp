@@ -174,7 +174,7 @@ INT_PTR CPageSlots::DlgProcInternal(HWND hWnd, UINT message, WPARAM wparam, LPAR
 				{
 					DialogBox(GetFrame().g_hInstance, (LPCTSTR)IDD_FLOPPY_DISK_DRIVES, hWnd, CPageSlots::DlgProcDisk2);
 				}
-				else if (cardInSlot == CT_GenericHDD)
+				else if (HarddiskInterfaceCard::SupportsDiskImages(cardInSlot))
 				{
 					DialogBox(GetFrame().g_hInstance, (LPCTSTR)IDD_HARD_DISK_DRIVES, hWnd, CPageSlots::DlgProcHarddisk);
 				}
@@ -269,6 +269,7 @@ bool CPageSlots::CardTypeHasOptions(SS_CARDTYPE card)
 	{
 	case CT_Disk2:
 	case CT_GenericHDD:
+	case CT_Appletini:
 	case CT_SSC:
 	case CT_GenericPrinter:
 	case CT_MockingboardC:
@@ -406,7 +407,7 @@ void CPageSlots::ApplyConfigAfterClose()
 	// Hard disk card
 	for (UINT slot = SLOT0; slot < NUM_SLOTS; slot++)
 	{
-		if (GetCardMgr().QuerySlot(slot) != CT_GenericHDD)
+		if (!HarddiskInterfaceCard::SupportsDiskImages(GetCardMgr().QuerySlot(slot)))
 			continue;
 
 		HarddiskInterfaceCard& card = dynamic_cast<HarddiskInterfaceCard&>(GetCardMgr().GetRef(slot));
@@ -788,6 +789,13 @@ INT_PTR CPageSlots::DlgProcHarddiskInternal(HWND hWnd, UINT message, WPARAM wpar
 		{
 			InitComboHDD(hWnd, ms_slot);
 
+			if (m_PropertySheetHelper.GetConfigNew().m_Slot[ms_slot] == CT_Appletini)
+			{
+				m_PropertySheetHelper.FillComboBox(hWnd, IDC_SLOT_OPT_COMBO_HDC_FW, "Appletini ONE\0", 0);
+				EnableWindow(GetDlgItem(hWnd, IDC_SLOT_OPT_COMBO_HDC_FW), FALSE);
+				break;
+			}
+
 			const char choices[] = "Auto\0SmartPort mode\0ProDOS block mode (2 devices)\0ProDOS block mode (4 devices)\0";
 			const int choice = (int) m_PropertySheetHelper.GetConfigNew().m_hdcFirmware[ms_slot];
 			m_PropertySheetHelper.FillComboBox(hWnd, IDC_SLOT_OPT_COMBO_HDC_FW, choices, choice);
@@ -822,7 +830,7 @@ bool CPageSlots::CheckHDDPathnameInUse(const std::string& pathname, BYTE& inUseS
 {
 	for (UINT slot = SLOT0; slot < NUM_SLOTS; slot++)
 	{
-		if (GetCardMgr().QuerySlot(slot) == CT_GenericHDD)
+		if (HarddiskInterfaceCard::SupportsDiskImages(GetCardMgr().QuerySlot(slot)))
 		{
 			HarddiskInterfaceCard& card = dynamic_cast<HarddiskInterfaceCard&>(GetCardMgr().GetRef(slot));
 			for (UINT i = HARDDISK_1; i < NUM_HARDDISKS; i++)
@@ -959,6 +967,8 @@ void CPageSlots::HandleHDDSwap(HWND hWnd, UINT slot)
 
 void CPageSlots::DlgHarddiskOK(HWND hWnd)
 {
+	if (m_PropertySheetHelper.GetConfigNew().m_Slot[ms_slot] == CT_Appletini)
+		return;
 	const HdcMode choice = (HdcMode)SendDlgItemMessage(hWnd, IDC_SLOT_OPT_COMBO_HDC_FW, CB_GETCURSEL, 0, 0);
 	m_PropertySheetHelper.GetConfigNew().m_hdcFirmware[ms_slot] = choice;
 }
@@ -966,7 +976,7 @@ void CPageSlots::DlgHarddiskOK(HWND hWnd)
 void CPageSlots::ConfigResetHarddisk(UINT slot)
 {
 	CConfigNeedingRestart& configNew = m_PropertySheetHelper.GetConfigNew();
-	if (configNew.m_Slot[slot] == CT_GenericHDD)
+	if (HarddiskInterfaceCard::SupportsDiskImages(configNew.m_Slot[slot]))
 	{
 		m_PropertySheetHelper.GetConfigNew().m_hdcFirmware[slot] = HdcDefault;
 		for (UINT i = HARDDISK_1; i < NUM_HARDDISKS; i++)

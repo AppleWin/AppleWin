@@ -162,10 +162,11 @@ void CConfigNeedingRestart::Reload()
 				m_slotInfoForFDC[slot].pathname[i] = card.DiskGetFullPathName(i);
 			}
 		}
-		else if (m_Slot[slot] == CT_GenericHDD)
+		else if (HarddiskInterfaceCard::SupportsDiskImages(m_Slot[slot]))
 		{
 			HarddiskInterfaceCard& card = dynamic_cast<HarddiskInterfaceCard&>(cardManager.GetRef(slot));
-			m_hdcFirmware[slot] = card.GetHdcFirmwareMode();
+			if (m_Slot[slot] == CT_GenericHDD)
+				m_hdcFirmware[slot] = card.GetHdcFirmwareMode();
 
 			for (UINT i = HARDDISK_1; i < NUM_HARDDISKS; i++)
 			{
