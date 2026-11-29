@@ -1,0 +1,174 @@
+; ProDOS guest regression for the Appletini AMEM STATUS and CONTROL entry.
+!cpu 6502
+* = $2000
+status_buf = $3500
+report = $3000
+
+!macro check .expected, .stage {
+        cmp #.expected
+        beq +
+        ldx #.stage
+        jmp failure
++
+}
+!macro call_ok .command, .parameters, .stage {
+        lda $c700
+        jsr $c70d
+        !byte .command
+        !word .parameters
+        bcc +
+        ldx #.stage
+        jmp failure
++
+}
+start:
+        +call_ok 0, status_params, 'S'
+        ldx #15
+compare_caps:
+        lda status_buf,x
+        cmp caps,x
+        beq +
+        ldx #'I'
+        jmp failure
++       dex
+        bpl compare_caps
+
+        ; With 80STORE on, PAGE2 selects the currently mapped aux text page.
+        ; Code and the MLI buffers above $2000 continue to use MAIN.
+        sta $c001
+        bit $c056
+        bit $c055
+        lda #2
+        sta $c073
+        lda #$77
+        sta $0500
+        lda #1
+        sta $c073
+        lda #$3c
+        sta $04fd
+        sta $0507
+        sta $0500
+        sta $52fa
+        sta $5304
+        sta $5307
+        sta $5311
+        ldx #8
+seed:   sta $52fb,x
+        sta $5308,x
+        dex
+        bpl seed
+
+        ; Four ordered operations. The first and second span a 256-byte
+        ; boundary at different offsets in MAIN and AUX.
+        +call_ok 4, control_params, 'C'
+        lda $0500
+        +check $a7, 'A'          ; cached selected bank sees the fill immediately
+        lda $04fd
+        +check $3c, 'B'
+        lda $0507
+        +check $3c, 'D'
+        ldx #8
+verify: lda $52fb,x
+        +check $a7, 'M'          ; cached MAIN sees the copy without remapping
+        lda $5308,x
+        +check $a7, 'X'
+        dex
+        bpl verify
+        lda $52fa
+        +check $3c, 'L'
+        lda $5304
+        +check $3c, 'H'
+        lda $5307
+        +check $3c, 'E'
+        lda $5311
+        +check $3c, 'F'
+        lda #2
+        sta $c073
+        lda $0500
+        +check $77, 'K'          ; another physical aux bank was preserved
+        +call_ok 0, status_params, 'T'
+        lda status_buf+22
+        +check 0, 'R'
+        lda status_buf+23
+        +check 4, 'N'
+        lda status_buf+28
+        +check 36, 'Z'
+
+        ; The first destination of a list must stay intact when a later
+        ; descriptor is refused for overlapping its own source.
+        lda $c700
+        jsr $c70d
+        !byte 4
+        !word bad_params
+        bcs +
+        ldx #'U'
+        jmp failure
++       +check $64, 'O'
+        lda $52fb
+        +check $a7, 'V'
+        +call_ok 0, status_params, 'J'
+        lda status_buf+22
+        +check $64, 'G'
+        lda status_buf+23
+        ora status_buf+28
+        +check 0, 'Q'
+
+        ldx #3
+pass:   lda success,x
+        sta report,x
+        dex
+        bpl pass
+        jmp result
+failure:
+        sta report+2
+        stx report+1
+        lda #'!'
+        sta report
+result: bit $c054
+        sta $c000
+        lda #0
+        sta $c073
+        jsr $bf00
+        !byte $81
+        !word marker_params
+halt:   jmp halt
+
+success: !text "PASS"
+caps: !text "AMEM"
+        !byte 1,0,16,16,7,0,$00,$02,$00,$c0,126,1
+marker_params: !byte 3,$70
+        !word report,marker_block
+status_params: !byte 3,0
+        !word status_buf
+        !byte $80
+control_params: !byte 3,0
+        !word list
+        !byte $80
+bad_params: !byte 3,0
+        !word bad_list
+        !byte $80
+
+!macro fill .space,.bank,.address,.count,.value,.flags {
+        !byte 2,.flags,0,0,0,0,.space,.bank
+        !word .address,.count
+        !byte .value,0,0,0
+}
+!macro copy .ss,.sb,.sa,.ds,.db,.da,.count,.flags {
+        !byte 1,.flags,.ss,.sb
+        !word .sa
+        !byte .ds,.db
+        !word .da,.count
+        !byte 0,0,0,0
+}
+list:   !word 8+4*16
+        !text "AMEM"
+        !byte 1,4,0,0
+        +fill 1,1,$04fe,9,$a7,0
+        +copy 1,1,$04fe,0,0,$52fb,9,1
+        +copy 0,0,$52fb,1,0,$5300,9,1
+        +copy 1,0,$5300,0,0,$5308,9,1
+bad_list: !word 8+2*16
+        !text "AMEM"
+        !byte 1,2,0,0
+        +fill 0,0,$52fb,1,$55,1
+        +copy 0,0,$52fa,0,0,$52fb,2,1

@@ -372,6 +372,9 @@
     <ClInclude Include="source\AppletiniSmartPort.h">
       <Filter>Source Files\Disk</Filter>
     </ClInclude>
+    <ClInclude Include="source\AppletiniMemoryApi.h">
+      <Filter>Source Files\Disk</Filter>
+    </ClInclude>
     <ClInclude Include="source\Harddisk.h">
       <Filter>Source Files\Disk</Filter>
     </ClInclude>

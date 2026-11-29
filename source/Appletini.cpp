@@ -11,7 +11,7 @@
 
 namespace
 {
-	constexpr UINT kSnapshotVersion = 1;
+	constexpr UINT kSnapshotVersion = 2;
 	constexpr UINT kHddUnitSchema = 6; // Includes both filename and absolute path.
 	constexpr UINT kRamBankSize = 64 * 1024;
 	constexpr char kRamDiskKey[] = "Appletini RAM32";
@@ -70,6 +70,7 @@ AppletiniCard::AppletiniCard(UINT slot)
 				? AppletiniSmartPort::ok : AppletiniSmartPort::io_error;
 		})
 {
+	m_port.set_memory(MemGetPhysicalRamPtr);
 	if (slot != SLOT7)
 		ThrowErrorInvalidSlot();
 	uint32_t enabled = 0;
@@ -198,12 +199,19 @@ void AppletiniCard::SaveSnapshot(YamlSaveHelper& yaml)
 		if (GetDrive(drive).m_imageloaded)
 			SaveSnapshotHDDUnit(yaml, drive);
 	SaveRamDisk(yaml);
+	yaml.SaveUint("Preflight Family", m_port.preflight_family_);
+	SaveFifo(yaml, "Preflight Prefix", m_port.preflight_prefix_);
+	yaml.SaveUint("AMEM Last Error", m_port.amem_.last_error_);
+	yaml.SaveUint("AMEM Completed Descriptors", m_port.amem_.last_completed_descriptors_);
+	yaml.SaveUint("AMEM Completed Bytes", m_port.amem_.last_completed_bytes_);
+	yaml.SaveUint("AMEM Elapsed Microseconds", m_port.amem_.last_elapsed_us_);
 }
 
 bool AppletiniCard::LoadSnapshot(YamlLoadHelper& yaml, UINT version)
 {
-	if (version != kSnapshotVersion)
+	if (version < 1 || version > kSnapshotVersion)
 		ThrowErrorInvalidVersion(version);
+	m_port.reset();
 	m_port.ready_ = yaml.LoadBool("Ready");
 	LoadFifo(yaml, "Command FIFO", m_port.command_);
 	LoadFifo(yaml, "Response FIFO", m_port.response_);
@@ -212,5 +220,19 @@ bool AppletiniCard::LoadSnapshot(YamlLoadHelper& yaml, UINT version)
 	for (UINT drive = 0; drive < NUM_HARDDISKS; ++drive)
 		LoadSnapshotHDDUnit(yaml, drive, kHddUnitSchema);
 	LoadRamDisk(yaml);
+	if (version >= 2)
+	{
+		const UINT family = yaml.LoadUint("Preflight Family");
+		LoadFifo(yaml, "Preflight Prefix", m_port.preflight_prefix_);
+		const size_t length = m_port.preflight_prefix_.size();
+		if (family > 2 || length != (family == 1 ? 6u : (family == 2 ? 10u : 0u)) ||
+			(length && m_port.preflight_prefix_.front() != 2))
+			throw std::runtime_error("Invalid Appletini write preflight");
+		m_port.preflight_family_ = static_cast<BYTE>(family);
+		m_port.amem_.last_error_ = static_cast<BYTE>(yaml.LoadUint("AMEM Last Error"));
+		m_port.amem_.last_completed_descriptors_ = static_cast<BYTE>(yaml.LoadUint("AMEM Completed Descriptors"));
+		m_port.amem_.last_completed_bytes_ = yaml.LoadUint("AMEM Completed Bytes");
+		m_port.amem_.last_elapsed_us_ = yaml.LoadUint("AMEM Elapsed Microseconds");
+	}
 	return true;
 }

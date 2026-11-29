@@ -215,6 +215,15 @@ bool ProcessCmdLine(LPSTR lpCmdLine)
 					g_cmdLine.slotInfo[slot].card = CT_Disk2;
 					g_cmdLine.slotInfo[slot].isDiskII13 = true;
 				}
+				else if (strcmp(lpCmdLine, "phasor") == 0)
+				{
+					g_cmdLine.slotInfo[slot].card = CT_Phasor;
+				}
+				else if (strcmp(lpCmdLine, "mouse") == 0)
+				{
+					if (!CardInstanceExists(CT_MouseInterface))
+						g_cmdLine.slotInfo[slot].card = CT_MouseInterface;
+				}
 				else if (slot == SLOT7 && strcmp(lpCmdLine, "appletini") == 0)
 				{
 					g_cmdLine.slotInfo[slot].card = CT_Appletini;

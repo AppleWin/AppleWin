@@ -259,6 +259,8 @@ static CNoSlotClock* g_NoSlotClock = new CNoSlotClock;
 #ifdef RAMWORKS
 static UINT		g_uMaxExBanks = 1;				// user requested ram banks (default to 1 aux bank: so total = 128KB)
 static UINT		g_uActiveBank = 0;				// 0 = aux 64K for: //e extended 80 Col card, or //c -- also RamWorks III aux card
+static bool g_appletiniRamWorks = false;
+static const char kAppletiniRamWorksName[] = "Appletini ONE RamWorks";
 static LPBYTE	RWpages[kMaxExMemoryBanks];		// pointers to RW memory banks
 #endif
 
@@ -617,16 +619,16 @@ static BYTE __stdcall IOWrite_C01x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULON
 
 static BYTE __stdcall IORead_C02x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExecutedCycles)
 {
+	if (addr == 0xC029 && GetVideo().HasAppletiniVideo())
+		return GetVideo().GetAppletiniNewVideo();
 	return IO_Null(pc, addr, bWrite, d, nExecutedCycles);
 }
 
 static BYTE __stdcall IOWrite_C02x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExecutedCycles)
 {
-	if (GetCardMgr().GetVidHDCard())
-	{
-		if (addr == 0xC022 || addr == 0xC029)
-			GetVideo().VideoSetMode(pc, addr, bWrite, d, nExecutedCycles);
-	}
+	if ((GetCardMgr().GetVidHDCard() && (addr == 0xC022 || addr == 0xC029)) ||
+		(GetVideo().HasAppletiniVideo() && addr == 0xC029))
+		GetVideo().VideoSetMode(pc, addr, bWrite, d, nExecutedCycles);
 
 	return TapeWrite(pc, addr, bWrite, d, nExecutedCycles);	// $C020 TAPEOUT
 }
@@ -1314,6 +1316,11 @@ static void UpdatePaging(const UPDATEPAGING updateType);
 // . CtrlReset() Soft-reset (Ctrl+Reset) for //e
 void MemResetPaging()
 {
+	if (g_appletiniRamWorks)
+	{
+		g_uActiveBank = 0;
+		memaux = RWpages[0];
+	}
 	ResetPaging(PagingUpdateOnly);
 }
 
@@ -1601,7 +1608,8 @@ static void UpdatePagingForAltRW()
 
 void MemDestroy()
 {
-	ALIGNED_FREE(memaux);
+	// memaux follows the CPU-selected bank; free its original allocation here.
+	ALIGNED_FREE(RWpages[0]);
 	ALIGNED_FREE(memmain);
 	FreeMemImage();
 
@@ -1673,6 +1681,22 @@ LPBYTE MemGetAuxPtrWithLC(const WORD offset)
 		return lpMem;
 
 	return MemGetAuxPtr(offset);
+}
+
+LPBYTE MemGetPhysicalRamPtr(bool aux, UINT bank, WORD address, bool write)
+{
+	if (address >= 0xC000 || (aux ? bank >= g_uMaxExBanks : bank != 0))
+		return nullptr;
+	BYTE* base = aux ? RWpages[bank] : memmain;
+	if (!base)
+		return nullptr;
+	const UINT page = address >> 8;
+	if (g_isMemCacheValid && memshadow[page] == base + (page << 8))
+	{
+		if (write) memdirty[page] = 0xFF;
+		return mem + address;
+	}
+	return base + address;
 }
 
 LPBYTE MemGetAuxPtr(const WORD offset)
@@ -2022,12 +2046,19 @@ void MemInitialize()
 	RWpages[0] = memaux;
 
 #ifdef RAMWORKS
-	if (GetCardMgr().QueryAux() == CT_RamWorksIII)
+	g_appletiniRamWorks = IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini &&
+		GetCardMgr().QueryAux() == CT_Extended80Col;
+	if (g_appletiniRamWorks)
+		g_uMaxExBanks = 128;
+	else if (GetCardMgr().QueryAux() != CT_RamWorksIII)
+		g_uMaxExBanks = 1;
+	if (g_appletiniRamWorks || GetCardMgr().QueryAux() == CT_RamWorksIII)
 	{
 		// allocate memory for RamWorks III - up to 16MB
 		UINT i = 1;
 		while ((i < g_uMaxExBanks) && (RWpages[i] = ALIGNED_ALLOC(_6502_MEM_LEN)))
 			i++;
+		g_uMaxExBanks = i; // Only expose banks with backing RAM.
 		while (i < kMaxExMemoryBanks)
 			RWpages[i++] = NULL;
 	}
@@ -2305,6 +2336,7 @@ void MemReset()
 	memset(memwrite , 0, 256*sizeof(LPBYTE));
 
 	// INITIALIZE THE RAM IMAGES
+	memaux = RWpages[0];
 	memset(memaux , 0, 0x10000);
 	memset(memmain, 0, 0x10000);
 
@@ -2990,7 +3022,8 @@ void MemSaveSnapshotAux(YamlSaveHelper& yamlSaveHelper)
 		YamlSaveHelper::Label unitState(yamlSaveHelper, "%s:\n", SS_YAML_KEY_STATE);
 
 		const SS_CARDTYPE cardType = GetCardMgr().QueryAux();
-		std::string card =	cardType == CT_Empty ? Card::GetCardNameEmpty() :
+		std::string card =	g_appletiniRamWorks ? kAppletiniRamWorksName :
+							cardType == CT_Empty ? Card::GetCardNameEmpty() :
 							cardType == CT_80Col ? MemGetSnapshotCardName80Col() :
 							cardType == CT_Extended80Col ? MemGetSnapshotCardNameExtended80Col() :
 							cardType == CT_RamWorksIII ? MemGetSnapshotCardNameRamWorksIII() :
@@ -3036,12 +3069,13 @@ static SS_CARDTYPE MemLoadSnapshotAuxCommon(YamlLoadHelper& yamlLoadHelper, cons
 	g_uActiveBank = 0;
 	_ASSERT(MemGetBankPtr(1, false));	// Ensure there is always aux mem (eg. for CT_80Col or CT_VidHD)
 
+	g_appletiniRamWorks = card == kAppletiniRamWorksName;
 	SS_CARDTYPE cardType;
 	if (card == Card::GetCardNameEmpty())
 		cardType = CT_Empty;
 	else if (card == MemGetSnapshotCardName80Col())
 		cardType = CT_80Col;
-	else if (card == MemGetSnapshotCardNameExtended80Col())
+	else if (g_appletiniRamWorks || card == MemGetSnapshotCardNameExtended80Col())
 		cardType = CT_Extended80Col;
 	else if (card == MemGetSnapshotCardNameRamWorksIII() || card == MemGetSnapshotCardNameRamWorksIIIOld())
 		cardType = CT_RamWorksIII;
@@ -3076,7 +3110,7 @@ static SS_CARDTYPE MemLoadSnapshotAuxCommon(YamlLoadHelper& yamlLoadHelper, cons
 	}
 	else
 	{
-		if (cardType == CT_Extended80Col)
+		if (cardType == CT_Extended80Col && !g_appletiniRamWorks)
 		{
 			if (numAuxBanks != 1 || activeAuxBank != 0)
 				throw std::runtime_error(SS_YAML_KEY_UNIT ": AuxSlot: Bad aux slot card state");
@@ -3137,7 +3171,7 @@ static void MemLoadSnapshotAuxVer2(YamlLoadHelper& yamlLoadHelper)
 
 	SS_CARDTYPE cardType = MemLoadSnapshotAuxCommon(yamlLoadHelper, card);
 
-	if (card == MemGetSnapshotCardNameExtended80Col() || card == MemGetSnapshotCardNameRamWorksIII())
+	if (cardType == CT_Extended80Col || cardType == CT_RamWorksIII)
 		RGB_LoadSnapshot(yamlLoadHelper, cardVersion);
 }
 

@@ -66,22 +66,31 @@ def make_guest_disk(directory, source=HERE / "slot7_boot.a", defines=()):
     return path, marker, data
 
 
-def close_emulator(process):
-    """Request a normal close from this test's AppleWin window."""
+def frame_window(pid):
+    """Find the emulator frame belonging to the test process."""
+    result = []
     callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
     user32 = ctypes.windll.user32
 
     @callback_type
-    def close_window(window, unused):
-        pid = wintypes.DWORD()
-        user32.GetWindowThreadProcessId(window, ctypes.byref(pid))
+    def visit(window, unused):
+        owner = wintypes.DWORD()
+        user32.GetWindowThreadProcessId(window, ctypes.byref(owner))
         name = ctypes.create_unicode_buffer(64)
         user32.GetClassNameW(window, name, len(name))
-        if pid.value == process.pid and name.value == "APPLE2FRAME":
-            user32.PostMessageW(window, 0x0010, 0, 0)  # WM_CLOSE
+        if owner.value == pid and name.value == "APPLE2FRAME":
+            result.append(window)
+            return False
         return True
 
-    user32.EnumWindows(close_window, 0)
+    user32.EnumWindows(visit, 0)
+    return result[0] if result else None
+
+
+def close_emulator(process):
+    window = frame_window(process.pid)
+    if window:
+        ctypes.windll.user32.PostMessageW(window, 0x0010, 0, 0)  # WM_CLOSE
     try:
         process.wait(timeout=5)
     except subprocess.TimeoutExpired:
@@ -89,18 +98,22 @@ def close_emulator(process):
         process.wait()
 
 
-def run_guest(executable, image, marker, timeout=40, extra_args=(), card="appletini"):
+def start_emulator(executable, image, extra_args=(), card="appletini", config=""):
     conf = image.parent / "guest.ini"
     header = (ROOT / "resource" / "version.h").read_text()
     version = re.search(r"#define APPLEWIN_VERSION ([\d,]+)", header)[1].replace(",", ".")
-    conf.write_text(f"[Configuration]\nVersion={version}\n")
+    conf.write_text(f"[Configuration]\nVersion={version}\n{config}")
     startup = subprocess.STARTUPINFO()
     startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
     startup.wShowWindow = subprocess.SW_HIDE
-    process = subprocess.Popen([executable, "-conf", conf, "-noreg", "-no-printscreen-key",
-                                "-no-hook-system-key", "-m", "-no-di", "-model", "apple2ee",
+    return subprocess.Popen([executable, "-conf", conf, "-noreg", "-no-printscreen-key",
+                                "-no-hook-system-key", "-no-di", "-model", "apple2ee",
                                 "-s7", card, "-s7h1", image, *extra_args],
                                cwd=image.parent, startupinfo=startup)
+
+
+def run_guest(executable, image, marker, timeout=40, extra_args=(), card="appletini", after_pass=None, config=""):
+    process = start_emulator(executable, image, ["-m", *extra_args], card, config)
     state = b""
     try:
         deadline = time.monotonic() + timeout
@@ -111,6 +124,8 @@ def run_guest(executable, image, marker, timeout=40, extra_args=(), card="applet
                 stream.seek(marker * BLOCK_SIZE)
                 state = stream.read(8)
             if state.startswith(b"PASS"):
+                if after_pass:
+                    after_pass(process)
                 return
             if state.startswith(b"!"):
                 raise RuntimeError(f"guest reported failure {state.hex(' ')}")

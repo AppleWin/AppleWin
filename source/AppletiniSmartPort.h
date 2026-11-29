@@ -2,6 +2,7 @@
 // Adapted from hasseily/gssquared, src/devices/pdblock3/AppletiniSmartPort.hpp.
 #pragma once
 
+#include "AppletiniMemoryApi.h"
 #include <algorithm>
 #include <array>
 #include <cstdint>
@@ -33,14 +34,23 @@ public:
         : slot_(slot), describe_(std::move(describe)), read_(std::move(read)),
           write_(std::move(write)) {}
 
-    void reset() { command_.clear(); response_.clear(); ready_ = false; }
+    void set_memory(AppletiniMemoryApi::Memory memory) { memory_ = memory; }
+
+    void reset() {
+        command_.clear();
+        response_.clear();
+        preflight_prefix_.clear();
+        preflight_family_ = 0;
+        ready_ = false;
+        amem_ = AppletiniMemoryApi{};
+    }
     void data_write(uint8_t value) {
         // Match the hardware's 1024-byte FIFO: writes when full are ignored.
         if (command_.size() < 1024) command_.push_back(value);
     }
     uint8_t data_read() const { return response_.empty() ? 0 : response_.front(); }
     void pop() { if (!response_.empty()) response_.pop_front(); }
-    uint8_t control_read() const { return ready_ ? 0x80 : 0; }
+    uint8_t control_read() const { return (ready_ ? 0x80 : 0) | 0x20; } // Fast port; no direct block DMA.
 
     void enable_ramdisk(bool enabled) {
         ram_enabled_ = enabled;
@@ -52,6 +62,28 @@ public:
     void execute(uint8_t family) {
         ready_ = false;
         response_.clear();
+        if (family & 0x80) {
+            // The ROM first sends the write prefix to check for direct block
+            // DMA. With bit 6 clear it follows up with a streamed payload.
+            preflight_family_ = 0;
+            preflight_prefix_.clear();
+            const uint8_t request = family & 0x7F;
+            const size_t size = request == 1 ? 6 : (request == 2 ? 10 : 0);
+            if (size && command_.size() >= size && command_[0] == 2) {
+                preflight_family_ = request;
+                preflight_prefix_.assign(command_.begin(), command_.begin() + size);
+                response_.push_back(ok);
+            } else {
+                response_.push_back(badctl);
+            }
+            command_.clear();
+            ready_ = true;
+            return;
+        }
+        if (preflight_family_ == family && !preflight_prefix_.empty())
+            command_.insert(command_.begin(), preflight_prefix_.begin(), preflight_prefix_.end());
+        preflight_family_ = 0;
+        preflight_prefix_.clear();
         refresh_ramdisk();
         if (family == 1 && command_.size() >= 6) {
             const uint8_t drive = ((command_[1] >> 4) & 7) == slot_
@@ -67,6 +99,8 @@ public:
             }
         } else if (family == 2 && command_.size() >= 10) {
             if (command_[0] == 0) status(command_[2], command_[5]);
+            else if (command_[0] == 4 && command_[2] == 0 && command_[5] == AppletiniMemoryApi::SELECTOR)
+                response_.push_back(amem_.control_frame(command_.data(), command_.size(), memory_));
             else block_command(command_[0], static_cast<uint8_t>(command_[2] - 1),
                 command_[5] | (uint32_t{command_[6]} << 8) |
                     (uint32_t{command_[7]} << 16), 10);
@@ -79,6 +113,10 @@ public:
 
 private:
     friend class AppletiniCard; // AppleWin saves the FIFO and volatile RAM in snapshots.
+    AppletiniMemoryApi amem_;
+    AppletiniMemoryApi::Memory memory_ = nullptr;
+    uint8_t preflight_family_ = 0;
+    std::vector<uint8_t> preflight_prefix_;
     uint8_t slot_;
     Describe describe_;
     Read read_;
@@ -130,11 +168,14 @@ private:
         ram_[22 * 512 - 1] &= 0xFE; // Nonexistent block 65535 is not free.
     }
     void status(uint8_t number, uint8_t code) {
-        std::array<uint8_t, 29> payload{};
+        std::array<uint8_t, AppletiniMemoryApi::STATUS_SIZE> payload{};
         size_t size = 0;
         if (number == 0) {
             for (uint8_t i = 0; i < max_units; ++i) if (unit(i).present) ++payload[0];
-            if (code == 0) size = 8;
+            if (code == AppletiniMemoryApi::SELECTOR) {
+                amem_.status(payload.data(), memory_);
+                size = AppletiniMemoryApi::STATUS_SIZE;
+            } else if (code == 0) size = 8;
             else if (code == 3) {
                 payload[8] = 12;
                 std::memcpy(payload.data() + 9, "Appletini SP", 12);

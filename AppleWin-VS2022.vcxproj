@@ -92,6 +92,7 @@
     <ClInclude Include="source\FrameBase.h" />
     <ClInclude Include="source\Appletini.h" />
     <ClInclude Include="source\AppletiniSmartPort.h" />
+    <ClInclude Include="source\AppletiniMemoryApi.h" />
     <ClInclude Include="source\Harddisk.h" />
     <ClInclude Include="source\Interface.h" />
     <ClInclude Include="source\Joystick.h" />

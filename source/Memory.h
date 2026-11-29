@@ -63,6 +63,8 @@ bool	MemCheckSLOTC3ROM();
 bool	MemCheckINTCXROM();
 LPBYTE  MemGetAuxPtrWithLC(const WORD offset);
 LPBYTE  MemGetAuxPtr(const WORD offset);
+// Main or physical auxiliary bank below $C000. The pointer is valid to the end of this page.
+LPBYTE MemGetPhysicalRamPtr(bool aux, UINT bank, WORD address, bool write = false);
 LPBYTE  MemGetMainPtrWithLC(const WORD offset);
 LPBYTE  MemGetMainPtr(const WORD offset);
 LPBYTE  MemGetBankPtr(const UINT nBank, const bool isSaveSnapshotOrDebugging = true);

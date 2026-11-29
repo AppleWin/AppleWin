@@ -93,14 +93,20 @@ const char* const Video::g_apVideoModeDesc[NUM_VIDEO_MODES] =
 
 //===========================================================================
 
+bool Video::HasAppletiniVideo() const
+{
+	Card* card = GetCardMgr().GetObj(SLOT7);
+	return card && card->QueryType() == CT_Appletini;
+}
+
 UINT Video::GetFrameBufferBorderlessWidth()
 {
-	return HasVidHD() ? kVideoWidthIIgs : kVideoWidthII;
+	return HasExtendedVideo() ? kVideoWidthIIgs : kVideoWidthII;
 }
 
 UINT Video::GetFrameBufferBorderlessHeight()
 {
-	return HasVidHD() ? kVideoHeightIIgs : kVideoHeightII;
+	return HasExtendedVideo() ? kVideoHeightIIgs : kVideoHeightII;
 }
 
 // NB. These border areas are not visible (... and these border areas are unrelated to the 3D border below)
@@ -128,19 +134,19 @@ UINT Video::GetFrameBufferHeight()
 
 UINT Video::GetFrameBufferCentringOffsetX()
 {
-	return HasVidHD() ? ((kVideoWidthIIgs - kVideoWidthII) / 2) : 0;
+	return HasExtendedVideo() ? ((kVideoWidthIIgs - kVideoWidthII) / 2) : 0;
 }
 
 UINT Video::GetFrameBufferCentringOffsetY()
 {
-	return HasVidHD() ? ((kVideoHeightIIgs - kVideoHeightII) / 2) : 0;
+	return HasExtendedVideo() ? ((kVideoHeightIIgs - kVideoHeightII) / 2) : 0;
 }
 
 int Video::GetFrameBufferCentringValue()
 {
 	int value = 0;
 
-	if (HasVidHD())
+	if (HasExtendedVideo())
 	{
 		value -= GetFrameBufferCentringOffsetY() * GetFrameBufferWidth();
 		value += GetFrameBufferCentringOffsetX();
@@ -165,6 +171,7 @@ void Video::VideoReinitialize(bool bInitVideoScannerAddress)
 
 void Video::VideoResetState()
 {
+	m_appletiniNewVideo = 0;
 	g_bAltCharSetOffset    = false;
 	g_uVideoMode           = VF_TEXT;
 
@@ -192,7 +199,10 @@ BYTE Video::VideoSetMode(WORD pc, WORD address, BYTE write, BYTE d, ULONG uExecu
 		case 0x0E: if (!IS_APPLE2) g_bAltCharSetOffset = false; break;	// Alternate char set off
 		case 0x0F: if (!IS_APPLE2) g_bAltCharSetOffset = true;  break;	// Alternate char set on
 		case 0x22: if (vidHD) vidHD->VideoIOWrite(pc, address, write, d, uExecutedCycles); break;	// VidHD IIgs video mode register
-		case 0x29: if (vidHD) vidHD->VideoIOWrite(pc, address, write, d, uExecutedCycles); break;	// VidHD IIgs video mode register
+		case 0x29:
+			if (HasAppletiniVideo()) m_appletiniNewVideo = d;
+			if (vidHD) vidHD->VideoIOWrite(pc, address, write, d, uExecutedCycles);
+			break;	// VidHD IIgs video mode register
 		case 0x34: if (vidHD) vidHD->VideoIOWrite(pc, address, write, d, uExecutedCycles); break;	// VidHD IIgs video mode register
 		case 0x35: if (vidHD) vidHD->VideoIOWrite(pc, address, write, d, uExecutedCycles); break;	// VidHD IIgs video mode register
 		case 0x50: g_uVideoMode &= ~VF_TEXT;  break;
@@ -207,7 +217,7 @@ BYTE Video::VideoSetMode(WORD pc, WORD address, BYTE write, BYTE d, ULONG uExecu
 		case 0x5F: if (!IS_APPLE2) g_uVideoMode &= ~VF_DHIRES; break;
 	}
 
-	if (vidHD && vidHD->IsSHR())
+	if ((HasAppletiniVideo() && (m_appletiniNewVideo & 0xC0) == 0xC0) || (vidHD && vidHD->IsSHR()))
 		g_uVideoMode |= VF_SHR;
 	else
 		g_uVideoMode &= ~VF_SHR;
@@ -309,6 +319,11 @@ void Video::VideoSaveSnapshot(YamlSaveHelper& yamlSaveHelper)
 	yamlSaveHelper.SaveHexUint32(SS_YAML_KEY_VIDEO_MODE, g_uVideoMode);
 	yamlSaveHelper.SaveUint(SS_YAML_KEY_CYCLES_THIS_FRAME, g_dwCyclesThisFrame);
 	yamlSaveHelper.SaveUint(SS_YAML_KEY_VIDEO_REFRESH_RATE, (UINT)GetVideoRefreshRate());
+	if (HasAppletiniVideo())
+	{
+		YamlSaveHelper::Label appletini(yamlSaveHelper, "Appletini Video:\n");
+		yamlSaveHelper.SaveHexUint8("New Video", m_appletiniNewVideo);
+	}
 }
 
 void Video::VideoLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
@@ -326,6 +341,12 @@ void Video::VideoLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
 	g_bAltCharSetOffset = yamlLoadHelper.LoadBool(SS_YAML_KEY_ALT_CHARSET);
 	g_uVideoMode = yamlLoadHelper.LoadUint(SS_YAML_KEY_VIDEO_MODE);
 	g_dwCyclesThisFrame = yamlLoadHelper.LoadUint(SS_YAML_KEY_CYCLES_THIS_FRAME);
+	m_appletiniNewVideo = 0;
+	if (yamlLoadHelper.GetSubMap("Appletini Video"))
+	{
+		m_appletiniNewVideo = (BYTE)yamlLoadHelper.LoadUint("New Video");
+		yamlLoadHelper.PopMap();
+	}
 
 	yamlLoadHelper.PopMap();
 }

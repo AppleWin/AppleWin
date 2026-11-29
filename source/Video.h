@@ -283,6 +283,9 @@ public:
 	const char* VideoGetAppWindowTitle();
 	const char* GetVideoChoices() { return g_aVideoChoices; }
 
+	bool HasAppletiniVideo() const;
+	bool HasExtendedVideo() const { return m_hasVidHD || HasAppletiniVideo(); }
+	BYTE GetAppletiniNewVideo() const { return m_appletiniNewVideo; }
 	bool HasVidHD() { return m_hasVidHD; }
 	void SetVidHD(bool hasVidHD) { m_hasVidHD = hasVidHD; }
 
@@ -305,6 +308,7 @@ private:
 	bool g_bVideoScannerNTSC;	// NTSC video scanning (or PAL)
 	COLORREF g_nMonochromeRGB;	// saved to Registry
 	bool m_hasVidHD;
+	BYTE m_appletiniNewVideo = 0;
 
 	static const UINT kVideoRomSize8K = kVideoRomSize4K*2;
 	static const UINT kVideoRomSize16K = kVideoRomSize8K*2;
