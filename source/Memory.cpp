@@ -48,6 +48,8 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "Tape.h"
 #include "RGBMonitor.h"
 #include "VidHD.h"
+#include "Appletini.h"
+#include "AppletiniDisplay.h"
 
 #include "z80emu.h"
 #include "Z80VICE/z80.h"
@@ -252,6 +254,7 @@ static bool    modechanging = false;				// An Optimisation: means delay calling 
 
 static UINT    memrompages = 1;
 
+AppletiniWriteObserver g_appletiniWriteObserver = nullptr;
 LPBYTE  memVidHD = NULL;	// For Apple II/II+ writes to aux mem (on VidHD card). memVidHD = memaux or NULL (depends on //e soft-switches)
 
 static CNoSlotClock* g_NoSlotClock = new CNoSlotClock;
@@ -619,6 +622,8 @@ static BYTE __stdcall IOWrite_C01x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULON
 
 static BYTE __stdcall IORead_C02x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExecutedCycles)
 {
+	if (addr == 0xC022 && GetVideo().HasAppletiniVideo())
+		return AppletiniReadVideoRegister(addr);
 	if (addr == 0xC029 && GetVideo().HasAppletiniVideo())
 		return GetVideo().GetAppletiniNewVideo();
 	return IO_Null(pc, addr, bWrite, d, nExecutedCycles);
@@ -627,7 +632,7 @@ static BYTE __stdcall IORead_C02x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG
 static BYTE __stdcall IOWrite_C02x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExecutedCycles)
 {
 	if ((GetCardMgr().GetVidHDCard() && (addr == 0xC022 || addr == 0xC029)) ||
-		(GetVideo().HasAppletiniVideo() && addr == 0xC029))
+		(GetVideo().HasAppletiniVideo() && (addr == 0xC021 || addr == 0xC022 || addr == 0xC029)))
 		GetVideo().VideoSetMode(pc, addr, bWrite, d, nExecutedCycles);
 
 	return TapeWrite(pc, addr, bWrite, d, nExecutedCycles);	// $C020 TAPEOUT
@@ -637,12 +642,13 @@ static BYTE __stdcall IOWrite_C02x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULON
 
 static BYTE __stdcall IORead_C03x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExecutedCycles)
 {
-	return SpkrToggle(pc, addr, bWrite, d, nExecutedCycles);
+	const BYTE bus = SpkrToggle(pc, addr, bWrite, d, nExecutedCycles);
+	return addr == 0xC034 && GetVideo().HasAppletiniVideo() ? AppletiniReadVideoRegister(addr) : bus;
 }
 
 static BYTE __stdcall IOWrite_C03x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExecutedCycles)
 {
-	if (GetCardMgr().GetVidHDCard())
+	if (GetCardMgr().GetVidHDCard() || (addr == 0xC034 && GetVideo().HasAppletiniVideo()))
 	{
 		// NB. Writes to $C03x addresses will still toggle the speaker, even with a VidHD present
 		if (addr == 0xC034 || addr == 0xC035)
@@ -799,7 +805,10 @@ static BYTE __stdcall IOWrite_C07x(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULON
 	case 0x2:	return IO_Null(pc, addr, bWrite, d, nExecutedCycles);
 	case 0x3:	return IO_Null(pc, addr, bWrite, d, nExecutedCycles);
 #endif
-	case 0x4:	return IO_Null(pc, addr, bWrite, d, nExecutedCycles);
+	case 0x4:
+		if (GetCardMgr().QuerySlot(SLOT7) == CT_Appletini)
+			static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).WriteSpeedControl(d);
+		return IO_Null(pc, addr, bWrite, d, nExecutedCycles);
 	case 0x5:	return IO_Null(pc, addr, bWrite, d, nExecutedCycles);
 	case 0x6:	return IO_Null(pc, addr, bWrite, d, nExecutedCycles);
 	case 0x7:	return IO_Null(pc, addr, bWrite, d, nExecutedCycles);
@@ -1699,6 +1708,14 @@ LPBYTE MemGetPhysicalRamPtr(bool aux, UINT bank, WORD address, bool write)
 	return base + address;
 }
 
+LPBYTE MemGetVideoAuxPtr(WORD address)
+{
+    if (GetVideo().HasAppletiniVideo())
+        if (LPBYTE physical = MemGetPhysicalRamPtr(true, 0, address))
+            return physical;
+    return MemGetAuxPtr(address);
+}
+
 LPBYTE MemGetAuxPtr(const WORD offset)
 {
 	LPBYTE lpMem = g_isMemCacheValid && (memshadow[(offset >> 8)] == (memaux+(offset & 0xFF00)))
@@ -2047,7 +2064,8 @@ void MemInitialize()
 
 #ifdef RAMWORKS
 	g_appletiniRamWorks = IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini &&
-		GetCardMgr().QueryAux() == CT_Extended80Col;
+		GetCardMgr().QueryAux() == CT_Extended80Col &&
+		static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).IsRamWorksEnabled();
 	if (g_appletiniRamWorks)
 		g_uMaxExBanks = 128;
 	else if (GetCardMgr().QueryAux() != CT_RamWorksIII)

@@ -60,6 +60,7 @@ public:
 		m_imagename.clear();
 		m_fullname.clear();
 		m_strFilenameInZip.clear();
+		m_unavailablePath.clear();
 		m_imagehandle = NULL;
 		m_bWriteProtected = false;
 		//
@@ -77,6 +78,7 @@ public:
 	std::string	m_imagename;	// <FILENAME> (ie. no extension)
 	std::string m_fullname;	// <FILENAME.EXT> or <FILENAME.zip>
 	std::string m_strFilenameInZip;					// ""             or <FILENAME.EXT> [not used]
+	std::string m_unavailablePath;		// Appletini reserves this unit until a configured image becomes available.
 	ImageInfo* m_imagehandle;			// Init'd by HD_Insert() -> ImageOpen()
 	bool m_bWriteProtected;			// Needed for ImageOpen() [otherwise not used]
 	//

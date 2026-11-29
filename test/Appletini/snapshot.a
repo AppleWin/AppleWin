@@ -1,0 +1,172 @@
+!cpu 6502
+* = $2000
+buf = $3000
+; ProDOS .SYSTEM booted from unit 1. The missing image reserves unit 2.
+; RAM32 occupies unit 3, and the host saves state during the block write.
+        jsr check_missing
+        bcc +
+        jmp early
++
+; Write a known pattern to the optional RAM32 volume.
+        ldx #0
+        lda #$a5
+ramwr:  sta buf,x
+        sta buf+$100,x
+        inx
+        bne ramwr
+        lda $c700
+        jsr $c70d
+        !byte 2
+        !word ram_params
+        bcc +
+        jmp early
++
+        ldx #3
+arm:    lda save,x
+        sta buf,x
+        dex
+        bpl arm
+        jsr marker
+        bcc +
+        jmp early
++
+        sta $c001
+        bit $c056
+        bit $c055
+        lda #0
+        sta $c073
+        lda #$63
+        sta $04fe
+        lda #aux_test_bank
+        sta $c073
+        lda #$eb
+        sta $04fe
+        bit $c054
+        sta $c000
+        lda #3
+        sta $c074
+        ; Issue the ProDOS write preflight and stream only 123 of 512 bytes.
+        lda $c700
+        ldx #0
+header: lda prefix,x
+        sta $cff0
+        inx
+        cpx #6
+        bne header
+        lda #$81
+        sta $cff1
+        lda $cff1
+        cmp #$a0
+        bne early
+        lda $cff0
+        bne early
+        sta $cff2
+        lda #$37
+        ldx #123
+partial: sta $cff0
+        dex
+        bne partial
+        ; The save occurs here; on reload resume from the same CPU instruction.
+        ldx #160
+vbl:    bit $c019
+        bmi vbl
+next:   bit $c019
+        bpl next
+        dex
+        bne vbl
+        lda #$41
+        ldx #0
+finish: sta $cff0
+        inx
+        bne finish
+        ldx #133
+last:   sta $cff0
+        dex
+        bne last
+        lda #1
+        sta $cff1
+        lda $cff0
+        bne early
+        sta $cff2
+        jmp verify
+early:  ldx #'E'
+        jmp fail
+verify:
+        ; Check the selected auxiliary bank and its different base-bank byte.
+        sta $c001
+        bit $c056
+        bit $c055
+        lda $04fe
+        cmp #$eb
+        bne badbank
+        lda #0
+        sta $c073
+        lda $04fe
+        cmp #$63
+        bne badbank
+        bit $c054
+        sta $c000
+        jsr check_missing
+        bcs badram
+        lda $c700
+        jsr $c70d
+        !byte 1
+        !word ram_params
+        bcs badram
+        ldx #0
+loop:   lda buf,x
+        cmp #$a5
+        bne badram
+        lda buf+$100,x
+        cmp #$a5
+        bne badram
+        inx
+        bne loop
+        ldx #3
+passed: lda pass,x
+        sta buf,x
+        dex
+        bpl passed
+        jsr marker
+halt:   jmp halt
+badbank: bit $c054
+        sta $c000
+        ldx #'B'
+        bne fail
+badram: ldx #'R'
+fail:   sta buf+2
+        stx buf+1
+        lda #'!'
+        sta buf
+        jsr marker
+        jmp halt
+marker: jsr $bf00
+        !byte $81
+        !word marker_params
+        rts
+save: !text "SAVE"
+pass: !text "PASS"
+prefix: !byte 2,$70,0,$30
+        !word data_block
+marker_params: !byte 3,$70
+        !word buf,marker_block
+ram_params: !byte 3,3
+        !word buf,6000
+        !byte 0
+; Return C clear only if device 2 is absent, with the real SmartPort code.
+check_missing:
+        lda $c700
+        jsr $c70d
+        !byte 0
+        !word missing_params
+        bcc wrong_unit
+        cmp #$28
+        bne wrong_unit
+        clc
+        rts
+wrong_unit:
+        sec
+        rts
+missing_params: !byte 3,2
+        !word buf
+        !byte 0

@@ -24,6 +24,7 @@ Available cards for slots 1-7 are:
 <ul>
   <li>Disk II
   <li>Hard Disk Controller (HDC)
+  <li>Appletini ONE (slot 7 only)
   <li>Printer interface (*)
   <li>Mouse card (*)
   <li>Saturn 128K
@@ -237,5 +238,15 @@ Typically this is inserted into slot 4 or 5.<br>
 Emulates a card for CP/M support, complete with full Z80 emulation.<br>
 <br>
 
+<h3>Appletini ONE</h3>
+<p>Select Appletini ONE in slot 7. Open its options and choose <b>SmartPort disk images...</b> to mount an HDV as unit 1.
+Boot the disk with <b>PR#7</b> from Applesoft. Each of the eight drive positions keeps its own unit number.</p>
+<p>The card starts at native speed. Select a faster CPU speed to accelerate 6502 code.
+The video scanner and peripheral timers continue to run at the Apple II bus rate.
+A guest write to $C074 can select native speed. Value 3 holds native speed until reset.
+Select <b>Ignore $C074 speed control</b> to keep the configured speed.</p>
+<p>On an enhanced IIe, the default extended 80-column setup can use 8 MB of Appletini RamWorks.
+A separately selected auxiliary card keeps its own memory configuration.
+The optional RAM32 SmartPort volume uses the first free unit and survives an Apple warm reset.</p>
 </body>
 </html>

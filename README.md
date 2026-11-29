@@ -20,6 +20,7 @@ Peripheral cards and add-on hardware supported:
 - Mockingboard, Phasor and SAM sound cards
 - Disk II interface for floppy disk drives
 - Hard disk controller
+- Appletini ONE in slot 7 with SmartPort storage, banked memory, extended video and CPU acceleration
 - Super Serial Card (SSC)
 - Parallel printer card
 - Mouse interface

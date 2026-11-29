@@ -29,6 +29,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "StdAfx.h"
 
 #include "Video.h"
+#include "AppletiniDisplay.h"
 #include "CardManager.h"
 #include "Core.h"
 #include "CPU.h"
@@ -169,6 +170,13 @@ void Video::VideoReinitialize(bool bInitVideoScannerAddress)
 
 //===========================================================================
 
+void Video::ResetAppletiniVideo()
+{
+    m_appletiniNewVideo = 0;
+    g_uVideoMode &= ~VF_SHR;
+    AppletiniResetDisplay();
+}
+
 void Video::VideoResetState()
 {
 	m_appletiniNewVideo = 0;
@@ -190,6 +198,12 @@ BYTE Video::VideoSetMode(WORD pc, WORD address, BYTE write, BYTE d, ULONG uExecu
 	VidHDCard* vidHD = GetCardMgr().GetVidHDCard();
 
 	address &= 0xFF;
+    if (HasAppletiniVideo())
+    {
+        AppletiniWriteVideoRegister(address, d);
+        if (address == 0x5E || address == 0x5F)
+            AppletiniVideo7Switch(address, (g_uVideoMode & VF_MIXED) != 0, (g_uVideoMode & VF_80COL) != 0);
+    }
 	switch (address)
 	{
 		case 0x00: g_uVideoMode &= ~VF_80STORE; break;
@@ -323,6 +337,7 @@ void Video::VideoSaveSnapshot(YamlSaveHelper& yamlSaveHelper)
 	{
 		YamlSaveHelper::Label appletini(yamlSaveHelper, "Appletini Video:\n");
 		yamlSaveHelper.SaveHexUint8("New Video", m_appletiniNewVideo);
+		AppletiniDisplaySave(yamlSaveHelper);
 	}
 }
 
@@ -345,6 +360,7 @@ void Video::VideoLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
 	if (yamlLoadHelper.GetSubMap("Appletini Video"))
 	{
 		m_appletiniNewVideo = (BYTE)yamlLoadHelper.LoadUint("New Video");
+		AppletiniDisplayLoad(yamlLoadHelper);
 		yamlLoadHelper.PopMap();
 	}
 
@@ -559,7 +575,8 @@ void Video::Video_MakeScreenShot(FILE *pFile, const VideoScreenShot_e ScreenShot
 	// Buffer Pixel Data
 	// No need to use GetDibBits() since we already have http://msdn.microsoft.com/en-us/library/ms532334.aspx
 	// @reference: "Storing an Image" http://msdn.microsoft.com/en-us/library/ms532340(VS.85).aspx
-	uint32_t* pSrc = (uint32_t*)g_pFramebufferbits;
+	const AppletiniFrame appletini = AppletiniDisplayFrame();
+    uint32_t* pSrc = (uint32_t*)g_pFramebufferbits;
 
 	int xSrc = GetFrameBufferBorderWidth();
 	int ySrc = GetFrameBufferBorderHeight();
@@ -567,7 +584,22 @@ void Video::Video_MakeScreenShot(FILE *pFile, const VideoScreenShot_e ScreenShot
 	pSrc += xSrc;								// Skip left border
 	pSrc += ySrc * GetFrameBufferWidth();		// Skip top border
 
-	if (ScreenShotType == SCREENSHOT_280x192)
+	if (appletini.pixels)
+    {
+        for (UINT y = 0; y < height; ++y)
+        {
+            const uint32_t* row = appletini.pixels + (y * appletini.height / height) * appletini.width;
+            uint8_t* dest = image_data.data() + y * png_scanline_size;
+            for (UINT x = 0; x < width; ++x)
+            {
+                const uint32_t pixel = row[x * appletini.width / width];
+                *dest++ = (pixel >> 16) & 255;
+                *dest++ = (pixel >> 8) & 255;
+                *dest++ = pixel & 255;
+            }
+        }
+    }
+    else if (ScreenShotType == SCREENSHOT_280x192)
 	{
 		pSrc += GetFrameBufferWidth();	// Start on odd scanline (otherwise for 50% scanline mode get an all black image!)
 

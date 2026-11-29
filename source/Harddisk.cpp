@@ -299,6 +299,7 @@ void HarddiskInterfaceCard::CleanupDriveInternal(const int iDrive)
 	m_hardDiskDrive[iDrive].m_imagename.clear();
 	m_hardDiskDrive[iDrive].m_fullname.clear();
 	m_hardDiskDrive[iDrive].m_strFilenameInZip.clear();
+	m_hardDiskDrive[iDrive].m_unavailablePath.clear();
 }
 
 void HarddiskInterfaceCard::CleanupDrive(const int iDrive)
@@ -338,7 +339,7 @@ void HarddiskInterfaceCard::LoadLastDiskImage(const int drive)
 		bool res = Insert(drive, pathname);
 		m_saveDiskImage = true;
 
-		if (!res)
+		if (!res && QueryType() != CT_Appletini)
 		{
 			NotifyInvalidImage(pathname);
 			CleanupDrive(drive);
@@ -387,7 +388,8 @@ const std::string& HarddiskInterfaceCard::GetFullName(const int iDrive)
 
 const std::string& HarddiskInterfaceCard::HarddiskGetFullPathName(const int iDrive)
 {
-	return ImageGetPathname(m_hardDiskDrive[iDrive].m_imagehandle);
+	const auto& drive = m_hardDiskDrive[iDrive];
+	return drive.m_imagehandle ? ImageGetPathname(drive.m_imagehandle) : drive.m_unavailablePath;
 }
 
 const std::string& HarddiskInterfaceCard::DiskGetBaseName(const int iDrive)
@@ -438,62 +440,57 @@ void HarddiskInterfaceCard::Destroy()
 // Pre: pathname likely to include path (but can also just be filename)
 bool HarddiskInterfaceCard::Insert(const int iDrive, const std::string& pathname)
 {
-	if (m_hardDiskDrive[iDrive].m_imageloaded)
+	const bool reserveUnit = QueryType() == CT_Appletini;
+	auto& drive = m_hardDiskDrive[iDrive];
+	if ((!reserveUnit || pathname.empty()) && (drive.m_imageloaded || !drive.m_unavailablePath.empty()))
 		Unplug(iDrive);
 
 	if (pathname.empty())
 		return true;
 
-	const DWORD dwAttributes = GetFileAttributes(pathname.c_str());
-	if (dwAttributes == INVALID_FILE_ATTRIBUTES)
-		m_hardDiskDrive[iDrive].m_bWriteProtected = false;	// File doesn't exist - so ImageOpen() below will fail
-	else
-		m_hardDiskDrive[iDrive].m_bWriteProtected = (dwAttributes & FILE_ATTRIBUTE_READONLY);
+	char fullPath[MAX_PATH];
+	const DWORD length = GetFullPathName(pathname.c_str(), MAX_PATH, fullPath, nullptr);
+	const std::string requested = length && length < MAX_PATH ? fullPath : pathname;
+	if (reserveUnit && drive.m_imageloaded && !_stricmp(HarddiskGetFullPathName(iDrive).c_str(), requested.c_str()))
+		return true;
 
-	// Check if image is being used by any other HDD, and unplug it in order to be swapped
-	for (UINT i = HARDDISK_1; i < NUM_HARDDISKS; i++)
+	// Move an already mounted image to its requested drive.
+	for (UINT other = HARDDISK_1; other < NUM_HARDDISKS; ++other)
 	{
-		if (i == iDrive)
-			continue;
-
-		const std::string& pszOtherPathname = HarddiskGetFullPathName(i);
-
-		char szCurrentPathname[MAX_PATH];
-		DWORD uNameLen = GetFullPathName(pathname.c_str(), MAX_PATH, szCurrentPathname, NULL);
-		if (uNameLen == 0 || uNameLen >= MAX_PATH)
-			strcpy_s(szCurrentPathname, MAX_PATH, pathname.c_str());
-
-		if (!strcmp(pszOtherPathname.c_str(), szCurrentPathname))
+		if (other != iDrive && m_hardDiskDrive[other].m_imageloaded &&
+			!strcmp(HarddiskGetFullPathName(other).c_str(), requested.c_str()))
 		{
-			Unplug(i);
+			Unplug(other);
 			GetFrame().FrameRefreshStatus(DRAW_LEDS | DRAW_DISK_STATUS);
 		}
 	}
 
-	const bool bCreateIfNecessary = false;		// NB. Don't allow creation of HDV files
-	const bool bExpectFloppy = false;
-	const bool bIsHarddisk = true;
-	ImageError_e Error = ImageOpen(pathname,
-		&m_hardDiskDrive[iDrive].m_imagehandle,
-		&m_hardDiskDrive[iDrive].m_bWriteProtected,
-		bCreateIfNecessary,
-		m_hardDiskDrive[iDrive].m_strFilenameInZip,	// TODO: Use this
-		bExpectFloppy);
-
-	m_hardDiskDrive[iDrive].m_imageloaded = (Error == eIMAGE_ERROR_NONE);
-
-	m_hardDiskDrive[iDrive].m_status_next = DISK_STATUS_OFF;
-	m_hardDiskDrive[iDrive].m_status_prev = DISK_STATUS_OFF;
-
-	if (Error == eIMAGE_ERROR_NONE)
+	const DWORD attributes = GetFileAttributes(pathname.c_str());
+	bool readOnly = attributes != INVALID_FILE_ATTRIBUTES && (attributes & FILE_ATTRIBUTE_READONLY);
+	ImageInfo* image = nullptr;
+	std::string filenameInZip;
+	const ImageError_e error = ImageOpen(pathname, &image, &readOnly, false, filenameInZip, false);
+	if (error == eIMAGE_ERROR_NONE)
 	{
-		GetImageTitle(pathname.c_str(), m_hardDiskDrive[iDrive].m_imagename, m_hardDiskDrive[iDrive].m_fullname);
+		CleanupDriveInternal(iDrive);
+		drive.m_imagehandle = image;
+		drive.m_imageloaded = true;
+		drive.m_bWriteProtected = readOnly;
+		drive.m_strFilenameInZip = filenameInZip;
+		GetImageTitle(pathname.c_str(), drive.m_imagename, drive.m_fullname);
 		Snapshot_UpdatePath();
 	}
+	else if (reserveUnit && !drive.m_imageloaded && drive.m_unavailablePath.empty())
+	{
+		// A failed replacement leaves the previous selection in place. A
+		// newly configured missing unit must not be claimed by RAM32.
+		drive.m_unavailablePath = requested;
+	}
 
+	drive.m_status_next = DISK_STATUS_OFF;
+	drive.m_status_prev = DISK_STATUS_OFF;
 	SaveLastDiskImage(iDrive);
-
-	return m_hardDiskDrive[iDrive].m_imageloaded;
+	return error == eIMAGE_ERROR_NONE;
 }
 
 //-----------------------------------------------------------------------------
@@ -555,7 +552,7 @@ bool HarddiskInterfaceCard::SelectImage(const int drive, LPCSTR pszFilename)
 
 void HarddiskInterfaceCard::Unplug(const int iDrive)
 {
-	if (m_hardDiskDrive[iDrive].m_imageloaded)
+	if (m_hardDiskDrive[iDrive].m_imageloaded || !m_hardDiskDrive[iDrive].m_unavailablePath.empty())
 	{
 		CleanupDrive(iDrive);
 		Snapshot_UpdatePath();
@@ -1401,6 +1398,11 @@ bool HarddiskInterfaceCard::LoadSnapshotHDDUnit(YamlLoadHelper& yamlLoadHelper, 
 			dwAttributes = GetFileAttributes(filename.c_str());
 		}
 
+		if (dwAttributes == INVALID_FILE_ATTRIBUTES && QueryType() == CT_Appletini)
+		{
+			Insert(unit, absolutePath.empty() ? simpleFilename : absolutePath);
+			return false;
+		}
 		if (dwAttributes == INVALID_FILE_ATTRIBUTES)
 		{
 			// ignore absolute name when opening the file dialog

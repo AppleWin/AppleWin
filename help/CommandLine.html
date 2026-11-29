@@ -28,7 +28,7 @@
 		-s5d2 &lt;pathname&gt;<br>
 		Start with a floppy disk in slot 5 drive-2 (must be used with '-s5 diskii' or '-s5 diskii13').<br><br>
 		-h1 &lt;pathname&gt;<br>
-		Start with hard disk 1 plugged in (and auto power-on the Apple II). NB. Hard disk controller card in slot 7 gets enabled, and this has priority over '-s7 empty'.<br><br>
+		Start with hard disk 1 plugged in (and auto power-on the Apple II). NB. Hard disk controller card in slot 7 gets enabled unless Appletini ONE is selected. This has priority over '-s7 empty'.<br><br>
 		-h2 &lt;pathname&gt;<br>
 		Start with hard disk 2 plugged in. NB. Hard disk controller card in slot 7 gets enabled.<br><br>
 		-s5h1 &lt;pathname&gt;<br>
@@ -39,11 +39,11 @@
 		Start with hard disk n plugged into HDC in  slot 5 (must be used with '-s5 hdc').<br>
 		NB. Only SmartPort firmware for enhanced //e supports hard disks 5-8.<br><br>
 		-s7h1 &lt;pathname&gt;<br>
-		Start with hard disk 1 plugged into HDC in slot 7 (must be used with '-s7 hdc').<br><br>
+		Start with hard disk 1 plugged into HDC in slot 7 (use '-s7 hdc' or '-s7 appletini').<br><br>
 		-s7h2 &lt;pathname&gt;<br>
-		Start with hard disk 2 plugged into HDC in slot 7 (must be used with '-s7 hdc').<br><br>
+		Start with hard disk 2 plugged into HDC in slot 7 (use '-s7 hdc' or '-s7 appletini').<br><br>
 		-s7h&lt;1|2|3|4|5|6|7|8&gt; &lt;pathname&gt;<br>
-		Start with hard disk n plugged into HDC in slot 7 (must be used with '-s7 hdc').<br>
+		Start with hard disk n plugged into HDC in slot 7 (use '-s7 hdc' or '-s7 appletini').<br>
 		NB. Only SmartPort firmware for enhanced //e supports hard disks 5-8.<br><br>
 		NB. For -d1,-d2,-s5d1,-s5d2,-h1,-h2,-s5h*,-s7h*, if pathname is "", then the disk is ejected or the hard disk is unplugged.<br><br>
 		-model &lt;apple2|apple2p|apple2jp|apple2e|apple2ee&gt;<br>
@@ -59,6 +59,12 @@
 		-s0 &lt;languagecard|lc&gt;<br>
 		Insert an Apple 16K Language Card into slot 0 in the original Apple II and use the F8 auto-start ROM.<br>
 		NB. The Apple II Plus already defaults to having a Language Card, so this switch is not required.<br><br>
+		-s7 appletini<br>
+		Install Appletini ONE in slot 7. Mount up to eight SmartPort images with -s7h1 through -s7h8.<br><br>
+		-s&lt;N&gt; mouse<br>
+		Install an AppleMouse II interface in slot N.<br><br>
+		-s&lt;N&gt; phasor<br>
+		Install a Phasor sound card in slot N.<br><br>
 		-s&lt;N&gt; empty<br>
 		Remove any card from slot N (N=0-7).<br>
 		NB. '-s7 empty' is useful to allow a floppy disk to auto-boot from slot 6, drive 1. Use in combination with -d1.<br><br>
@@ -269,9 +275,6 @@
 		</ul>
 		-s&lt;n&gt; hdc-[sp|bm2|bm4]
 		<ul>
-			<li>mouse: AppleMouse II interface.</li>
-			<li>phasor: Phasor sound card.</li>
-			<li>appletini: Appletini ONE in slot 7. Use -s7h1 through -s7h8 to mount disk images.</li>
 			<li>hdc-sp: Force HDC SmartPort firmware for II, II Plus, //e (original) machines (now won't autoboot from HDD-1).</li>
 			<li>hdc-bm2: Modify HDC firmware: $Cn07=$3C (block mode, not SmartPort), and $CnFE to report supporting 2 block mode devices.</li>
 			<li>hdc-bm4: Modify HDC firmware: $Cn07=$3C (block mode, not SmartPort), and $CnFE to report supporting 4 block mode devices.</li>

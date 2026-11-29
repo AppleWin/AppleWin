@@ -7,6 +7,8 @@ The two ROM resources contain the slot page at $C700 (256 bytes) and the expansi
 | Appletini_C700.rom | d8df8553530dd984a0452d708d8971f450c323fe83a240876ec7ef9b03b707de |
 | Appletini_C800.rom | 3410c0649b12d15f4d82e4d66e9fd063b179e9822c4f2a1358410097c45d9f54 |
 
+The emulator ports the Appletini video and SmartPort implementations from GSSquared. The source files identify their upstream revisions. The [GPLv3 terms](../../assets/licenses/GPL-3.0.txt) cover the ported code, and the [Terminus font license](../../assets/licenses/Terminus-OFL.txt) covers the linear text glyphs.
+
 ## Running DOOM GS
 
 Use the enhanced Apple IIe, an AppleMouse II in slot 2, a Phasor in slot 4 and Appletini ONE in slot 7. Supply the native 65C02 DOOM.hdv. The default IIe extended 80-column configuration gains 8 MB of banked auxiliary RAM from Appletini. An explicitly selected auxiliary RamWorks card supplies its configured size.
@@ -16,3 +18,22 @@ AppleWin-x64.exe -model apple2ee -s2 mouse -s4 phasor -s7 appletini -s7h1 DOOM.h
 ```
 
 The display reads Super Hi-Res pixels, scanline controls and palettes from base auxiliary memory while the CPU selects other banks. SmartPort controller status/control selector $80 supplies the AMEM copy/fill API.
+
+In **Slots**, open the slot 7 options and set **CPU speed** to **33.333 MHz** for the DOOM configuration. Keep AppleWin's main speed at its normal setting. The Appletini options also provide 2.8 MHz, 7 MHz, 14 MHz and a host-calibrated Unlimited setting. The virtual mouse and Phasor use the Apple II bus clock.
+
+## Compatibility and checks
+
+The slot 7 ROM and block commands follow F1.0.8. The memory API follows the later GSSquared DOOM branch. Appletini also supplies SHR4, 3200-color and PAL256 display modes, A2Li page composition, and the linear text overlay. AppleWin accepts raw HDVs up to 32 MiB. Appletini supports eight SmartPort unit numbers and honors the 2MG write-protect flag.
+
+The guest tests use an ACME assembler on PATH, Python 3 and a built Windows executable. The video tests use Pillow. These commands create their own disposable disk images. For the last command, supply a DOOM HDV.
+
+```bat
+python test/Appletini/slot7_boot.py x64/Release/AppleWin-x64.exe
+python test/Appletini/slot7_units.py x64/Release/AppleWin-x64.exe
+python test/Appletini/memory_api.py x64/Release/AppleWin-x64.exe
+python test/Appletini/slot7_video.py x64/Release/AppleWin-x64.exe
+python test/Appletini/slot7_extended_video.py x64/Release/AppleWin-x64.exe
+python test/Appletini/snapshot.py x64/Release/AppleWin-x64.exe
+python test/Appletini/slot7_clock.py x64/Release/AppleWin-x64.exe
+python test/Appletini/doom_smoke.py x64/Release/AppleWin-x64.exe DOOM.hdv --clock-hz 33333333
+```

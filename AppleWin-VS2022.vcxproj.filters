@@ -64,6 +64,18 @@
     <ClCompile Include="source\Appletini.cpp">
       <Filter>Source Files\Disk</Filter>
     </ClCompile>
+    <ClCompile Include="source\AppletiniDisplay.cpp">
+      <Filter>Source Files\Disk</Filter>
+    </ClCompile>
+    <ClCompile Include="source\AppletiniVideo.cpp">
+      <Filter>Source Files\Disk</Filter>
+    </ClCompile>
+    <ClCompile Include="source\AppletiniTextOverlay.cpp">
+      <Filter>Source Files\Disk</Filter>
+    </ClCompile>
+    <ClCompile Include="source\AppletiniTextOverlayFont.cpp">
+      <Filter>Source Files\Disk</Filter>
+    </ClCompile>
     <ClCompile Include="source\Harddisk.cpp">
       <Filter>Source Files\Disk</Filter>
     </ClCompile>
@@ -367,6 +379,18 @@
       <Filter>Source Files\Disk</Filter>
     </ClInclude>
     <ClInclude Include="source\Appletini.h">
+      <Filter>Source Files\Disk</Filter>
+    </ClInclude>
+    <ClInclude Include="source\AppletiniDisplay.h">
+      <Filter>Source Files\Disk</Filter>
+    </ClInclude>
+    <ClInclude Include="source\AppletiniVideo.h">
+      <Filter>Source Files\Disk</Filter>
+    </ClInclude>
+    <ClInclude Include="source\AppletiniTextOverlay.h">
+      <Filter>Source Files\Disk</Filter>
+    </ClInclude>
+    <ClInclude Include="source\AppletiniTextOverlayFont.h">
       <Filter>Source Files\Disk</Filter>
     </ClInclude>
     <ClInclude Include="source\AppletiniSmartPort.h">

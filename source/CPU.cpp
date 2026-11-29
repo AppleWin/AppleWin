@@ -87,6 +87,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "StdAfx.h"
 
 #include "CPU.h"
+#include <chrono>
 #include "Core.h"
 #include "CardManager.h"
 #include "Memory.h"
@@ -440,6 +441,65 @@ static __forceinline bool NMI(ULONG& uExecutedCycles, bool& flagc, bool& flagn, 
 #endif
 }
 
+// CPU instructions consume fractional Apple II bus cycles under acceleration.
+// All I/O handlers, the scanner, VIA timers and audio continue to use bus cycles.
+static UINT g_appletiniTargetHz = 0;
+static uint32_t g_appletiniBusStep = 0; // 32-bit fraction; zero means one whole cycle
+static uint32_t g_appletiniBusFraction = 0;
+static double g_appletiniBaseHz = 0;
+static double g_appletiniAdaptiveHz = 33333333.0;
+static double g_appletiniSampleSeconds = 0;
+static uint32_t g_appletiniSampleCycles = 0;
+
+static void UpdateAppletiniBusStep()
+{
+	const double cpuHz = g_appletiniTargetHz == UINT_MAX ? g_appletiniAdaptiveHz : g_appletiniTargetHz;
+	g_appletiniBusStep = cpuHz > g_appletiniBaseHz
+		? static_cast<uint32_t>((4294967296.0 * g_appletiniBaseHz) / cpuHz) : 0;
+}
+
+void CpuSetAppletiniClock(UINT targetHz)
+{
+	g_appletiniTargetHz = targetHz;
+	g_appletiniBaseHz = Get6502BaseClock();
+	g_appletiniSampleSeconds = 0;
+	g_appletiniSampleCycles = 0;
+	UpdateAppletiniBusStep();
+}
+
+// Time of a VIA register access within the current instruction. This is a
+// peek at the phase; the instruction loop advances it once on completion.
+UINT CpuGetPeripheralCycleOffset(UINT cpuCycles)
+{
+	if (!g_appletiniBusStep || GetActiveCpu() == CPU_Z80)
+		return cpuCycles;
+	return static_cast<UINT>((g_appletiniBusFraction + uint64_t(cpuCycles) * g_appletiniBusStep) >> 32);
+}
+
+static __forceinline ULONG AppletiniBusCycles(ULONG cpuCycles, uint32_t step)
+{
+	const uint64_t elapsed = g_appletiniBusFraction + uint64_t(cpuCycles) * step;
+	g_appletiniBusFraction = static_cast<uint32_t>(elapsed);
+	return static_cast<ULONG>(elapsed >> 32);
+}
+
+// Sample batches, outside the instruction loop. Leave time for presentation
+// and sound while keeping one second of bus time per second of host time.
+static void CalibrateAppletiniClock(uint32_t busCycles, double seconds)
+{
+	g_appletiniSampleSeconds += seconds;
+	g_appletiniSampleCycles += busCycles;
+	if (g_appletiniSampleCycles < g_appletiniBaseHz / 10 || g_appletiniSampleSeconds <= 0)
+		return;
+	const double busSeconds = g_appletiniSampleCycles / g_appletiniBaseHz;
+	const double ratio = (std::max)(0.5, (std::min)(2.0, 0.80 * busSeconds / g_appletiniSampleSeconds));
+	g_appletiniAdaptiveHz = (std::max)(g_appletiniBaseHz, (std::min)(double(UINT_MAX - 1),
+		g_appletiniAdaptiveHz * ratio));
+	g_appletiniSampleCycles = 0;
+	g_appletiniSampleSeconds = 0;
+	UpdateAppletiniBusStep();
+}
+
 static __forceinline void CheckSynchronousInterruptSources(UINT cycles, ULONG uExecutedCycles)
 {
 	g_SynchronousEventMgr.Update(cycles, uExecutedCycles);
@@ -735,7 +795,14 @@ uint32_t CpuExecute(const uint32_t uCycles, const bool bVideoUpdate)
 	// uCycles:
 	//  =0  : Do single step
 	//  >0  : Do multi-opcode emulation
+	if (g_appletiniTargetHz && g_appletiniBaseHz != Get6502BaseClock())
+		CpuSetAppletiniClock(g_appletiniTargetHz);
+	const bool calibrate = g_appletiniTargetHz == UINT_MAX && uCycles && g_nAppMode == MODE_RUNNING;
+	using Clock = std::chrono::steady_clock;
+	const auto start = calibrate ? Clock::now() : Clock::time_point{};
 	const uint32_t uExecutedCycles = InternalCpuExecute(uCycles, bVideoUpdate);
+	if (calibrate && g_appletiniTargetHz == UINT_MAX)
+		CalibrateAppletiniClock(uExecutedCycles, std::chrono::duration<double>(Clock::now() - start).count());
 
 	// Update 6522s (NB. Do this before updating g_nCumulativeCycles below)
 	// . Ensures that 6522 regs are up-to-date for any potential save-state
@@ -943,6 +1010,12 @@ void CpuSaveSnapshot(YamlSaveHelper& yamlSaveHelper)
 	yamlSaveHelper.SaveHexUint16(SS_YAML_KEY_REGPC, regs.pc);
 	yamlSaveHelper.SaveHexUint64(SS_YAML_KEY_CUMULATIVE_CYCLES, g_nCumulativeCycles);
 	yamlSaveHelper.SaveBool(SS_YAML_KEY_IRQ_DEFER_1_OPCODE, g_irqDefer1Opcode);
+	if (GetCardMgr().QuerySlot(SLOT7) == CT_Appletini)
+	{
+		YamlSaveHelper::Label clock(yamlSaveHelper, "Appletini Clock:\n");
+		yamlSaveHelper.SaveUint("Bus Phase", g_appletiniBusFraction);
+		yamlSaveHelper.SaveUint("Adaptive Hz", static_cast<UINT>(g_appletiniAdaptiveHz));
+	}
 }
 
 void CpuLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
@@ -970,6 +1043,16 @@ void CpuLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
 
 	if (version >= 5)
 		g_irqDefer1Opcode = yamlLoadHelper.LoadBool(SS_YAML_KEY_IRQ_DEFER_1_OPCODE);
+
+	g_appletiniBusFraction = 0;
+	g_appletiniAdaptiveHz = 33333333.0;
+	if (yamlLoadHelper.GetSubMap("Appletini Clock"))
+	{
+		g_appletiniBusFraction = yamlLoadHelper.LoadUint("Bus Phase");
+		g_appletiniAdaptiveHz = (std::max)(Get6502BaseClock(), double(yamlLoadHelper.LoadUint("Adaptive Hz")));
+		yamlLoadHelper.PopMap();
+	}
+	UpdateAppletiniBusStep();
 
 	yamlLoadHelper.PopMap();
 }

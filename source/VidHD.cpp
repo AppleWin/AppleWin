@@ -129,7 +129,7 @@ bgra_t ConvertIIgs2RGB(Color color)
 
 void VidHDCard::UpdateSHRCell(bool is640Mode, bool isColorFillMode, uint16_t addrPalette, bgra_t* pVideoAddress, uint32_t a)
 {
-	const Color* palette = reinterpret_cast<const Color*>(MemGetPhysicalRamPtr(true, 0, addrPalette));
+	const Color* palette = reinterpret_cast<const Color*>(MemGetVideoAuxPtr(addrPalette));
 	if (!palette) return;
 
 	for (UINT i = 0; i < 4; i++)

@@ -174,7 +174,14 @@ INT_PTR CPageSlots::DlgProcInternal(HWND hWnd, UINT message, WPARAM wparam, LPAR
 				{
 					DialogBox(GetFrame().g_hInstance, (LPCTSTR)IDD_FLOPPY_DISK_DRIVES, hWnd, CPageSlots::DlgProcDisk2);
 				}
-				else if (HarddiskInterfaceCard::SupportsDiskImages(cardInSlot))
+				else if (cardInSlot == CT_Appletini)
+				{
+					auto& drives = m_PropertySheetHelper.GetConfigNew().m_slotInfoForHDC[ms_slot];
+					const auto previous = drives;
+					if (DialogBox(GetFrame().g_hInstance, MAKEINTRESOURCE(IDD_APPLETINI), hWnd, DlgProcAppletini) != IDOK)
+						drives = previous;
+				}
+				else if (cardInSlot == CT_GenericHDD)
 				{
 					DialogBox(GetFrame().g_hInstance, (LPCTSTR)IDD_HARD_DISK_DRIVES, hWnd, CPageSlots::DlgProcHarddisk);
 				}
@@ -425,6 +432,9 @@ void CPageSlots::ApplyConfigAfterClose()
 		}
 	}
 
+	if (GetCardMgr().QuerySlot(SLOT7) == CT_Appletini)
+		static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).ApplySettings(m_PropertySheetHelper.GetConfigNew().m_appletini);
+
 	// SSC
 	// . do any non-restart config changes here (none at the moment)
 	// . (A change to SerialPortName requires a restart)
@@ -473,6 +483,8 @@ void CPageSlots::ResetCardOptionsToDefault(UINT slot)
 	{
 		ConfigResetDisk2(slot);
 		ConfigResetHarddisk(slot);
+		if (slot == SLOT7)
+			m_PropertySheetHelper.GetConfigNew().m_appletini = AppletiniSettings{};
 		ConfigResetSSC(slot);
 		ConfigResetPrinter(slot);
 		ConfigResetMouseCard(slot);
@@ -735,6 +747,57 @@ void CPageSlots::ConfigResetDisk2(UINT slot)
 
 //===========================================================================
 
+INT_PTR CALLBACK CPageSlots::DlgProcAppletini(HWND hWnd, UINT message, WPARAM wparam, LPARAM)
+{
+	auto& config = ms_this->m_PropertySheetHelper.GetConfigNew();
+	auto& settings = config.m_appletini;
+	const auto& speeds = AppletiniSettings::clockChoices;
+	switch (message)
+	{
+	case WM_INITDIALOG:
+		{
+			const char choices[] = "Native\0" "2.8 MHz\0" "7 MHz\0" "14 MHz\0" "33.333 MHz\0" "Unlimited\0";
+			const auto speed = std::find(std::begin(speeds), std::end(speeds), settings.clockHz);
+			ms_this->m_PropertySheetHelper.FillComboBox(hWnd, IDC_APPLETINI_CLOCK, choices, int(speed - std::begin(speeds)));
+			CheckDlgButton(hWnd, IDC_APPLETINI_IGNORE_C074, settings.ignoreC074 ? BST_CHECKED : BST_UNCHECKED);
+			CheckDlgButton(hWnd, IDC_APPLETINI_RAMWORKS, settings.ramWorks ? BST_CHECKED : BST_UNCHECKED);
+			CheckDlgButton(hWnd, IDC_APPLETINI_RAM32, settings.ram32 ? BST_CHECKED : BST_UNCHECKED);
+			return TRUE;
+		}
+	case WM_COMMAND:
+		switch (LOWORD(wparam))
+		{
+		case IDC_APPLETINI_IMAGES:
+			{
+				auto& drives = config.m_slotInfoForHDC[ms_slot];
+				const auto previous = drives;
+				if (DialogBox(GetFrame().g_hInstance, MAKEINTRESOURCE(IDD_HARD_DISK_DRIVES), hWnd, DlgProcHarddisk) != IDOK)
+					drives = previous;
+				return TRUE;
+			}
+		case IDOK:
+			{
+				const auto choice = SendDlgItemMessage(hWnd, IDC_APPLETINI_CLOCK, CB_GETCURSEL, 0, 0);
+				if (choice >= 0 && static_cast<size_t>(choice) < std::size(speeds))
+					settings.clockHz = speeds[choice];
+				settings.ignoreC074 = IsDlgButtonChecked(hWnd, IDC_APPLETINI_IGNORE_C074) == BST_CHECKED;
+				settings.ramWorks = IsDlgButtonChecked(hWnd, IDC_APPLETINI_RAMWORKS) == BST_CHECKED;
+				settings.ram32 = IsDlgButtonChecked(hWnd, IDC_APPLETINI_RAM32) == BST_CHECKED;
+				EndDialog(hWnd, IDOK);
+				return TRUE;
+			}
+		case IDCANCEL:
+			EndDialog(hWnd, IDCANCEL);
+			return TRUE;
+		}
+		break;
+	case WM_CLOSE:
+		EndDialog(hWnd, IDCANCEL);
+		return TRUE;
+	}
+	return FALSE;
+}
+
 INT_PTR CALLBACK CPageSlots::DlgProcHarddisk(HWND hWnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
 	// Switch from static func to our instance
@@ -769,11 +832,11 @@ INT_PTR CPageSlots::DlgProcHarddiskInternal(HWND hWnd, UINT message, WPARAM wpar
 
 		case IDOK:
 			DlgHarddiskOK(hWnd);
-			EndDialog(hWnd, 0);
+			EndDialog(hWnd, IDOK);
 			break;
 
 		case IDCANCEL:
-			EndDialog(hWnd, 0);
+			EndDialog(hWnd, IDCANCEL);
 			break;
 
 		default:
@@ -782,7 +845,7 @@ INT_PTR CPageSlots::DlgProcHarddiskInternal(HWND hWnd, UINT message, WPARAM wpar
 		break;
 
 	case WM_CLOSE:
-		EndDialog(hWnd, 0);
+		EndDialog(hWnd, IDCANCEL);
 		break;
 
 	case WM_INITDIALOG:

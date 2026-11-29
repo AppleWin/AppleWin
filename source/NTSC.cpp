@@ -28,6 +28,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 	#include "Interface.h"  // GetFrameBuffer()
 	#include "RGBMonitor.h"
 	#include "VidHD.h"
+	#include "AppletiniDisplay.h"
 
 	#include "NTSC_CharSet.h"
 
@@ -1311,7 +1312,7 @@ void updateScreenDoubleHires80Simplified(long cycles6502) // wsUpdateVideoDblHir
 			else if (g_nVideoClockHorz >= VIDEO_SCANNER_HORZ_START)
 			{
 				uint16_t addr = getVideoScannerAddressHGR();
-				uint8_t a = *MemGetAuxPtr(addr);
+				uint8_t a = *MemGetVideoAuxPtr(addr);
 				uint8_t m = *MemGetMainPtr(addr);
 
 				UpdateDHiResCell(g_nVideoClockHorz - VIDEO_SCANNER_HORZ_START, g_nVideoClockVert, addr, g_pVideoAddress, true, true);
@@ -1345,28 +1346,29 @@ void updateScreenDoubleHires80RGB (long cycles6502 ) // wsUpdateVideoDblHires
 			else if (g_nVideoClockHorz >= VIDEO_SCANNER_HORZ_START)
 			{
 				uint16_t addr = getVideoScannerAddressHGR();
-				uint8_t a = *MemGetAuxPtr(addr);
+				uint8_t a = *MemGetVideoAuxPtr(addr);
 				uint8_t m = *MemGetMainPtr(addr);
 
-				if (RGB_IsMixModeInvertBit7())	// Invert high bit? (GH#633)
+				const bool appletini = GetVideo().HasAppletiniVideo();
+				if (!appletini && RGB_IsMixModeInvertBit7())	// Invert high bit? (GH#633)
 				{
 					a ^= 0x80;
 					m ^= 0x80;
 				}
 
-				if (RGB_Is160Mode())
+				if (!appletini && RGB_Is160Mode())
 				{
 					int width = UpdateDHiRes160Cell(g_nVideoClockHorz-VIDEO_SCANNER_HORZ_START, g_nVideoClockVert, addr, g_pVideoAddress);
 					g_pVideoAddress += width;
 				}
-				else if (RGB_Is560Mode())
+				else if (appletini ? AppletiniMono560() : RGB_Is560Mode())
 				{
 					update7MonoPixels(a);
 					update7MonoPixels(m);
 				}
 				else
 				{
-					UpdateDHiResCellRGB(g_nVideoClockHorz - VIDEO_SCANNER_HORZ_START, g_nVideoClockVert, addr, g_pVideoAddress, RGB_IsMixMode(), RGB_IsMixModeInvertBit7());
+					UpdateDHiResCellRGB(g_nVideoClockHorz - VIDEO_SCANNER_HORZ_START, g_nVideoClockVert, addr, g_pVideoAddress, appletini ? AppletiniMixed140() : RGB_IsMixMode(), !appletini && RGB_IsMixModeInvertBit7());
 					g_pVideoAddress += 14;
 				}
 			}
@@ -1396,7 +1398,7 @@ void updateScreenDoubleHires80 (long cycles6502 ) // wsUpdateVideoDblHires
 			else if (g_nVideoClockHorz >= VIDEO_SCANNER_HORZ_START)
 			{
 				uint8_t *pMain = MemGetMainPtr(addr);
-				uint8_t *pAux  = MemGetAuxPtr(addr);
+				uint8_t *pAux  = MemGetVideoAuxPtr(addr);
 
 				uint8_t m = pMain[0];
 				uint8_t a = pAux [0];
@@ -1496,7 +1498,7 @@ void updateScreenDoubleLores80 (long cycles6502) // wsUpdateVideoDblLores
 			else if (g_nVideoClockHorz >= VIDEO_SCANNER_HORZ_START)
 			{
 				uint8_t *pMain = MemGetMainPtr(addr);
-				uint8_t *pAux  = MemGetAuxPtr(addr);
+				uint8_t *pAux  = MemGetVideoAuxPtr(addr);
 
 				uint8_t m = pMain[0];
 				uint8_t a = pAux [0];
@@ -1787,7 +1789,7 @@ void updateScreenText80 (long cycles6502)
 			if (g_nVideoClockHorz >= VIDEO_SCANNER_HORZ_START)
 			{
 				uint8_t *pMain = MemGetMainPtr(addr);
-				uint8_t *pAux  = MemGetAuxPtr(addr);
+				uint8_t *pAux  = MemGetVideoAuxPtr(addr);
 
 				uint8_t m = pMain[0];
 				uint8_t a = pAux [0];
@@ -1834,7 +1836,7 @@ void updateScreenText80RGB(long cycles6502)
 			if (g_nVideoClockHorz >= VIDEO_SCANNER_HORZ_START)
 			{
 				uint8_t* pMain = MemGetMainPtr(addr);
-				uint8_t* pAux = MemGetAuxPtr(addr);
+				uint8_t* pAux = MemGetVideoAuxPtr(addr);
 
 				uint8_t m = pMain[0];
 				uint8_t a = pAux[0];
@@ -1873,11 +1875,11 @@ void updateScreenSHR(long cycles6502)
 
 			if (g_nVideoClockHorz >= VIDEO_SCANNER_HORZ_START)
 			{
-				const BYTE* pAux = MemGetPhysicalRamPtr(true, 0, addr);	// 8 pixels (320 mode) / 16 pixels (640 mode)
+				const BYTE* pAux = MemGetVideoAuxPtr(addr);	// 8 pixels (320 mode) / 16 pixels (640 mode)
 				uint32_t a = 0;
 				if (pAux) memcpy(&a, pAux, sizeof(a));
 
-				const BYTE* pControl = MemGetPhysicalRamPtr(true, 0, 0x9D00 + g_nVideoClockVert);	// scan-line control byte
+				const BYTE* pControl = MemGetVideoAuxPtr(0x9D00 + g_nVideoClockVert);	// scan-line control byte
 				uint8_t c = pControl ? *pControl : 0;
 
 				bool is640Mode = (c & 0x80);
@@ -2230,6 +2232,17 @@ void NTSC_SetVideoMode( uint32_t uVideoModeFlags, bool bDelay/*=false*/ )
 				g_pFuncUpdateGraphicsScreen = updateScreenSingleLores40;
 		}
 	}
+    if (GetVideo().HasAppletiniVideo())
+    {
+        if (AppletiniColoredText())
+        {
+            g_pFuncUpdateTextScreen = (uVideoModeFlags & VF_80COL) ? updateScreenText80RGB : updateScreenText40RGB;
+            if (uVideoModeFlags & VF_TEXT) g_pFuncUpdateGraphicsScreen = g_pFuncUpdateTextScreen;
+        }
+        if (!(uVideoModeFlags & VF_TEXT) && (uVideoModeFlags & (VF_HIRES|VF_DHIRES|VF_80COL)) == (VF_HIRES|VF_DHIRES|VF_80COL) &&
+            (AppletiniMixed140() || AppletiniMono560()))
+            g_pFuncUpdateGraphicsScreen = updateScreenDoubleHires80RGB;
+    }
 }
 
 //===========================================================================
@@ -2566,6 +2579,17 @@ void NTSC_VideoRedrawWholeScreen()
 
 //===========================================================================
 
+// Render a second page without advancing the guest text flash phase.
+void NTSC_RenderAppletiniField(uint32_t mode)
+{
+    const uint8_t counter = g_nTextFlashCounter;
+    const uint16_t mask = g_nTextFlashMask;
+    NTSC_SetVideoMode(mode);
+    NTSC_VideoRedrawWholeScreen();
+    g_nTextFlashCounter = counter;
+    g_nTextFlashMask = mask;
+}
+
 static bool CheckVideoTables2( eApple2Type type, uint32_t mode )
 {
 	SetApple2Type(type);
@@ -2794,7 +2818,7 @@ uint16_t NTSC_GetScannerAddressAndData(uint32_t& data, int& dataSize)
 	if (g_uNewVideoModeFlags & VF_SHR)
 	{
 		uint16_t addr = getVideoScannerAddressSHR();
-		uint32_t* pAux = (uint32_t*)MemGetAuxPtr(addr);	// 8 pixels (320 mode) / 16 pixels (640 mode)
+		uint32_t* pAux = (uint32_t*)MemGetVideoAuxPtr(addr);	// 8 pixels (320 mode) / 16 pixels (640 mode)
 		data = pAux[0];
 		dataSize = 4;
 		return addr;
@@ -2848,7 +2872,7 @@ uint16_t NTSC_GetScannerAddressAndData(uint32_t& data, int& dataSize)
 
 	if (dataSize == 2)
 	{
-		uint8_t* pAux = MemGetAuxPtr(addr);
+		uint8_t* pAux = MemGetVideoAuxPtr(addr);
 		uint8_t a = pAux[0];
 		if (g_uNewVideoModeFlags & VF_80COL_AUX_EMPTY)
 			a = MemReadFloatingBusFromNTSC();

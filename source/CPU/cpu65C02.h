@@ -99,9 +99,11 @@ static uint32_t Cpu65C02(uint32_t uTotalCycles, const bool bVideoUpdate)
 
 // NTSC_BEGIN
 		ULONG uPreviousCycles = uExecutedCycles;
+		const bool isZ80 = GetActiveCpu() == CPU_Z80;
+		const uint32_t busStep = isZ80 ? 0 : g_appletiniBusStep;
 // NTSC_END
 
-		if (GetActiveCpu() == CPU_Z80)
+		if (isZ80)
 		{
 			const UINT uZ80Cycles = z80_mainloop(uTotalCycles, uExecutedCycles); CYC(uZ80Cycles)
 		}
@@ -376,14 +378,15 @@ static uint32_t Cpu65C02(uint32_t uTotalCycles, const bool bVideoUpdate)
 			}
 		}
 
-		CheckSynchronousInterruptSources(uExecutedCycles - uPreviousCycles, uExecutedCycles);
+		if (busStep)
+			uExecutedCycles = uPreviousCycles + AppletiniBusCycles(uExecutedCycles - uPreviousCycles, busStep);
+		const ULONG busCycles = uExecutedCycles - uPreviousCycles;
+		if (busCycles)
+			CheckSynchronousInterruptSources(busCycles, uExecutedCycles);
 
 // NTSC_BEGIN
-		if ( bVideoUpdate )
-		{
-			ULONG uElapsedCycles = uExecutedCycles - uPreviousCycles;
-			NTSC_VideoUpdateCycles( uElapsedCycles );
-		}
+		if (bVideoUpdate && busCycles)
+			NTSC_VideoUpdateCycles(busCycles);
 // NTSC_END
 
 	} while (uExecutedCycles < uTotalCycles);

@@ -105,7 +105,7 @@ USHORT SY6522::SetTimerSyncEvent(BYTE reg, USHORT timerLatch)
 	SyncEvent* syncEvent = reg == rT1CH ? m_syncEvent[0] : m_syncEvent[1];
 
 	// NB. This TIMER adjustment value gets subtracted when this current opcode completes, so no need to persist to save-state
-	const UINT opcodeCycleAdjust = GetOpcodeCyclesForWrite(reg);
+	const UINT opcodeCycleAdjust = CpuGetPeripheralCycleOffset(GetOpcodeCyclesForWrite(reg));
 
 	if (syncEvent->m_active)
 		g_SynchronousEventMgr.Remove(syncEvent->m_id);
@@ -305,7 +305,8 @@ USHORT SY6522::GetTimer1Counter(BYTE reg)
 {
 	USHORT counter = m_regs.TIMER1_COUNTER.w;	// NB. don't update the real T1C
 	bool timerIrqDelay = m_timer1IrqDelay;		// NB. don't update the real timer1IrqDelay
-	const UINT opcodeCycleAdjust = GetOpcodeCyclesForRead(reg) - 1;	// to compensate for the 4/5/6 cycle read opcode
+	const UINT opcodeCycles = GetOpcodeCyclesForRead(reg);
+	const UINT opcodeCycleAdjust = CpuGetPeripheralCycleOffset(opcodeCycles ? opcodeCycles - 1 : 0);
 	if (CheckTimerUnderflow(counter, timerIrqDelay, opcodeCycleAdjust))
 		OnTimer1Underflow(counter);
 	return counter;
@@ -313,7 +314,8 @@ USHORT SY6522::GetTimer1Counter(BYTE reg)
 
 USHORT SY6522::GetTimer2Counter(BYTE reg)
 {
-	const UINT opcodeCycleAdjust = GetOpcodeCyclesForRead(reg) - 1;	// to compensate for the 4/5/6 cycle read opcode
+	const UINT opcodeCycles = GetOpcodeCyclesForRead(reg);
+	const UINT opcodeCycleAdjust = CpuGetPeripheralCycleOffset(opcodeCycles ? opcodeCycles - 1 : 0);
 	return m_regs.TIMER2_COUNTER.w - opcodeCycleAdjust;
 }
 
@@ -321,7 +323,7 @@ bool SY6522::IsTimer1Underflowed(BYTE reg)
 {
 	USHORT counter = m_regs.TIMER1_COUNTER.w;	// NB. don't update the real T1C
 	bool timerIrqDelay = m_timer1IrqDelay;		// NB. don't update the real timer1IrqDelay
-	const UINT opcodeCycleAdjust = GetOpcodeCyclesForRead(reg);	// to compensate for the 4/5/6 cycle read opcode
+	const UINT opcodeCycleAdjust = CpuGetPeripheralCycleOffset(GetOpcodeCyclesForRead(reg));	// to compensate for the 4/5/6 cycle read opcode
 	return CheckTimerUnderflow(counter, timerIrqDelay, opcodeCycleAdjust);
 }
 
@@ -329,7 +331,7 @@ bool SY6522::IsTimer2Underflowed(BYTE reg)
 {
 	USHORT counter = m_regs.TIMER2_COUNTER.w;	// NB. don't update the real T2C
 	bool timerIrqDelay = m_timer2IrqDelay;		// NB. don't update the real timer2IrqDelay
-	const UINT opcodeCycleAdjust = GetOpcodeCyclesForRead(reg);	// to compensate for the 4/5/6 cycle read opcode
+	const UINT opcodeCycleAdjust = CpuGetPeripheralCycleOffset(GetOpcodeCyclesForRead(reg));	// to compensate for the 4/5/6 cycle read opcode
 	return CheckTimerUnderflow(counter, timerIrqDelay, opcodeCycleAdjust);
 }
 

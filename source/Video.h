@@ -284,6 +284,7 @@ public:
 	const char* GetVideoChoices() { return g_aVideoChoices; }
 
 	bool HasAppletiniVideo() const;
+	void ResetAppletiniVideo();
 	bool HasExtendedVideo() const { return m_hasVidHD || HasAppletiniVideo(); }
 	BYTE GetAppletiniNewVideo() const { return m_appletiniNewVideo; }
 	bool HasVidHD() { return m_hasVidHD; }

@@ -48,6 +48,9 @@ extern LPBYTE     memwrite[0x100];
 extern BYTE       memreadPageType[0x100];
 extern LPBYTE     mem;
 extern LPBYTE     memdirty;
+using AppletiniWriteObserver = void (*)(WORD address, BYTE value, LPBYTE writePage, ULONG cycles);
+extern AppletiniWriteObserver g_appletiniWriteObserver;
+LPBYTE MemGetVideoAuxPtr(WORD address);
 extern LPBYTE     memVidHD;
 
 #ifdef RAMWORKS

@@ -4,10 +4,21 @@
 #include "Harddisk.h"
 #include "AppletiniSmartPort.h"
 
+struct AppletiniSettings
+{
+	static constexpr UINT clockChoices[] = {0, 2800000, 7000000, 14000000, 33333333, UINT_MAX};
+	UINT clockHz = 0;
+	bool ignoreC074 = false;
+	bool ramWorks = true;
+	bool ram32 = false;
+};
+
 class AppletiniCard : public HarddiskInterfaceCard
 {
 public:
 	explicit AppletiniCard(UINT slot);
+	~AppletiniCard() override;
+	void Destroy() override;
 
 	void InitializeIO(LPBYTE pCxRomPeripheral) override;
 	void Reset(bool powerCycle) override;
@@ -15,8 +26,10 @@ public:
 	bool LoadSnapshot(YamlLoadHelper& yaml, UINT version) override;
 	static const std::string& GetSnapshotCardName();
 
-	void SetRamDiskEnabled(bool enabled);
-	bool IsRamDiskEnabled() const { return m_port.ramdisk_enabled(); }
+	const AppletiniSettings& GetSettings() const { return m_settings; }
+	void ApplySettings(const AppletiniSettings& settings);
+	bool IsRamWorksEnabled() const { return m_settings.ramWorks; }
+	void WriteSpeedControl(BYTE value);
 
 private:
 	static BYTE __stdcall IOExpansion(WORD pc, WORD address, BYTE write, BYTE value, ULONG cycles);
@@ -24,6 +37,11 @@ private:
 	void SaveRamDisk(YamlSaveHelper& yaml);
 	void LoadRamDisk(YamlLoadHelper& yaml);
 
+	void ApplyClock() const;
+	void Deactivate();
+
+	AppletiniSettings m_settings;
+	BYTE m_speedControl = 0;
 	AppletiniSmartPort m_port;
 	BYTE* m_expansionRom = nullptr;
 };

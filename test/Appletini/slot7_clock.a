@@ -1,0 +1,92 @@
+; Count slot 4 Phasor VIA timer ticks across a fixed CPU loop and a VBL.
+!cpu 6502
+* = $2000
+result = $3000
+t1lo = $c414
+t1hi = $c415
+
+        jsr $bf00
+        !byte $80                 ; Read the previous run number.
+        !word params
+        bcs idle
+        inc result+32
+        sei
+        bit $c0c8
+        bit $c0c5                ; Phasor native mode, VIA A at $C41x
+        ldy #0
+next:
+        lda switches,y
+        sta $c074
+        jsr start_timer
+        ldx #20
+outer: lda #0
+        sta count
+inner: dec count
+        bne inner
+        dex
+        bne outer
+        jsr read_timer
+        sta result+4,y
+        txa
+        sta result+5,y
+        jsr vbl_edge
+        jsr start_timer
+        jsr vbl_edge
+        jsr read_timer
+        sta result+6,y
+        txa
+        sta result+7,y
+        iny
+        iny
+        iny
+        iny
+        cpy #28
+        bne next
+
+        ldx #3
+signal: lda passed,x
+        sta result,x
+        dex
+        bpl signal
+        cli
+        jsr $bf00
+        !byte $81                 ; MLI WRITE_BLOCK
+        !word params
+idle:   jmp idle
+
+start_timer:
+        lda #$ff
+        sta t1lo
+        sta t1hi
+        rts
+read_timer:
+        ; Retry if the counter borrowed while reading its low byte.
+retry:
+        ldx t1hi
+        lda t1lo
+        cpx t1hi
+        bne retry
+        eor #$ff
+        pha
+        txa
+        eor #$ff
+        tax
+        pla
+        rts
+vbl_edge:
+        bit $c019
+        bmi vbl_edge
+visible:
+        bit $c019
+        bpl visible
+        rts
+
+count: !byte 0
+switches:
+        ; Original speed, temporary slow, restore, second slow state,
+        ; restore (low two bits matter), sticky slow, attempted restore.
+        !byte 0,0,0,0, 1,0,0,0, 0,0,0,0, 2,0,0,0
+        !byte $f0,0,0,0, 3,0,0,0, 0,0,0,0
+passed: !text "PASS"
+params: !byte 3,$70
+        !word result,marker_block

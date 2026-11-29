@@ -95,6 +95,8 @@ void CConfigNeedingRestart::ResetAllCardOptions(UINT slot)
 	for (UINT i = DRIVE_1; i < NUM_DRIVES; i++)
 		m_slotInfoForFDC[slot].pathname[i] = "";
 
+	if (slot == SLOT7)
+		m_appletini = AppletiniSettings{};
 	m_hdcFirmware[slot] = HdcDefault;
 	for (UINT i = HARDDISK_1; i < NUM_HARDDISKS; i++)
 		m_slotInfoForHDC[slot].pathname[i] = "";
@@ -167,6 +169,8 @@ void CConfigNeedingRestart::Reload()
 			HarddiskInterfaceCard& card = dynamic_cast<HarddiskInterfaceCard&>(cardManager.GetRef(slot));
 			if (m_Slot[slot] == CT_GenericHDD)
 				m_hdcFirmware[slot] = card.GetHdcFirmwareMode();
+			else
+				m_appletini = static_cast<AppletiniCard&>(card).GetSettings();
 
 			for (UINT i = HARDDISK_1; i < NUM_HARDDISKS; i++)
 			{
@@ -249,6 +253,7 @@ const CConfigNeedingRestart& CConfigNeedingRestart::operator= (const CConfigNeed
 	m_tfeInterface = other.m_tfeInterface;
 	m_tfeVirtualDNS = other.m_tfeVirtualDNS;
 	m_RamWorksMemorySize = other.m_RamWorksMemorySize;
+	m_appletini = other.m_appletini;
 	memcpy(m_SaturnMemorySize, other.m_SaturnMemorySize, sizeof(m_SaturnMemorySize));
 	m_parallelPrinterCard = other.m_parallelPrinterCard;
 	m_serialPortItem = other.m_serialPortItem;
@@ -295,6 +300,7 @@ bool CConfigNeedingRestart::operator== (const CConfigNeedingRestart& other) cons
 		m_tfeInterface == other.m_tfeInterface &&
 		m_tfeVirtualDNS == other.m_tfeVirtualDNS &&
 		m_RamWorksMemorySize == other.m_RamWorksMemorySize &&
+		(m_Slot[SLOT7] != CT_Appletini || m_appletini.ramWorks == other.m_appletini.ramWorks) &&
 		memcmp(m_SaturnMemorySize, other.m_SaturnMemorySize, sizeof(m_SaturnMemorySize)) == 0 &&
 		m_serialPortItem == other.m_serialPortItem &&
 		memcmp(m_diskII13SectorFirmware, other.m_diskII13SectorFirmware, sizeof(m_diskII13SectorFirmware)) == 0 &&

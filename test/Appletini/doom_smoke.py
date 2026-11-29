@@ -6,12 +6,14 @@ Use --symbols with the game's generated lgame.inc and rlayout.inc directory
 when testing an HDV built with a different layout.
 """
 import argparse
+from array import array
 import ctypes
 import hashlib
 import re
 import shutil
 import tempfile
 import time
+import wave
 from pathlib import Path
 
 from PIL import Image, ImageChops
@@ -82,13 +84,18 @@ def capture(window, directory):
     return frame
 
 
-def play(executable, image, addresses, directory, frames, timeout):
+def play(executable, image, addresses, directory, frames, timeout, clock_hz):
     disk = directory / "DOOM.hdv"
     shutil.copy2(image, disk)
-    config = ("Emulation Speed=40\n"
+    speed = 10 if clock_hz else 40
+    config = (f"Emulation Speed={speed}\n"
               "[Configuration\\Slot 2]\nCard type=7\n"
               "[Configuration\\Slot 4]\nCard type=9\n")
-    process = start_emulator(executable, disk, ["-m"], config=config)
+    wav = directory / "phasor.wav"
+    if clock_hz:
+        config += f"[Configuration\\Slot 7]\nCard type=26\nAppletini Clock Hz={clock_hz}\n"
+    arguments = ["-wav-mockingboard", wav] if clock_hz else ["-m"]
+    process = start_emulator(executable, disk, arguments, config=config)
     try:
         deadline = time.monotonic() + timeout
         while not (window := frame_window(process.pid)):
@@ -125,6 +132,18 @@ def play(executable, image, addresses, directory, frames, timeout):
     finally:
         if process.poll() is None:
             close_emulator(process)
+    if clock_hz:
+        with wave.open(str(wav)) as recording:
+            channels, width, rate, length, _, _ = recording.getparams()
+            data = array("h", recording.readframes(length))
+        if channels != 2 or width != 2 or length < rate:
+            raise AssertionError(f"Expected Phasor waveform: {channels} channels, {rate} Hz, {length} frames")
+        left, right = data[::2], data[1::2]
+        if left == right or min(max(side) - min(side) for side in (left, right)) < 256:
+            raise AssertionError("Expected distinct, active Phasor left and right channels")
+        print(f"PASS: Phasor captured {length} stereo frames at {rate} Hz, range {min(data)}..{max(data)}")
+        if frames:
+            shutil.copyfile(wav, frames / "phasor.wav")
 
 
 def main():
@@ -133,11 +152,12 @@ def main():
     parser.add_argument("image", type=Path)
     parser.add_argument("--symbols", type=Path)
     parser.add_argument("--frames", type=Path)
+    parser.add_argument("--clock-hz", type=int, default=0, help="test the Appletini accelerator with Phasor audio at this clock rate")
     parser.add_argument("--timeout", type=int, default=120)
     args = parser.parse_args()
     addresses = symbols(args.image, args.symbols)
     with tempfile.TemporaryDirectory(prefix="applewin-doom-") as tmp:
-        play(args.executable.resolve(), args.image, addresses, Path(tmp), args.frames, args.timeout)
+        play(args.executable.resolve(), args.image, addresses, Path(tmp), args.frames, args.timeout, args.clock_hz)
 
 
 if __name__ == "__main__":

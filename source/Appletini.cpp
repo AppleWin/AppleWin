@@ -2,6 +2,9 @@
 #include "StdAfx.h"
 
 #include "Appletini.h"
+#include "AppletiniDisplay.h"
+#include "CPU.h"
+#include "Video.h"
 #include "Core.h"
 #include "Interface.h"
 #include "Memory.h"
@@ -11,10 +14,19 @@
 
 namespace
 {
-	constexpr UINT kSnapshotVersion = 2;
+	constexpr UINT kSnapshotVersion = 3;
 	constexpr UINT kHddUnitSchema = 6; // Includes both filename and absolute path.
 	constexpr UINT kRamBankSize = 64 * 1024;
 	constexpr char kRamDiskKey[] = "Appletini RAM32";
+	constexpr char kClockKey[] = "Appletini Clock Hz";
+	constexpr char kIgnoreKey[] = "Appletini Ignore C074";
+	constexpr char kRamWorksKey[] = "Appletini RamWorks";
+
+	bool IsValidClock(UINT hz)
+	{
+		const auto& choices = AppletiniSettings::clockChoices;
+		return std::find(std::begin(choices), std::end(choices), hz) != std::end(choices);
+	}
 
 	template<typename Bytes>
 	void SaveFifo(YamlSaveHelper& yaml, const char* name, const Bytes& bytes)
@@ -73,26 +85,80 @@ AppletiniCard::AppletiniCard(UINT slot)
 	m_port.set_memory(MemGetPhysicalRamPtr);
 	if (slot != SLOT7)
 		ThrowErrorInvalidSlot();
-	uint32_t enabled = 0;
-	RegLoadValue(RegGetConfigSlotSection(slot).c_str(), kRamDiskKey, true, &enabled, 0);
-	m_port.enable_ramdisk(enabled != 0);
+	const std::string section = RegGetConfigSlotSection(slot);
+	char clock[32];
+	RegLoadString(section.c_str(), kClockKey, true, clock, sizeof(clock), "0");
+	const UINT hz = strtoul(clock, nullptr, 10);
+	m_settings.clockHz = IsValidClock(hz) ? hz : 0;
+	uint32_t value;
+	RegLoadValue(section.c_str(), kIgnoreKey, true, &value, 0);
+	m_settings.ignoreC074 = value != 0;
+	RegLoadValue(section.c_str(), kRamWorksKey, true, &value, 1);
+	m_settings.ramWorks = value != 0;
+	RegLoadValue(section.c_str(), kRamDiskKey, true, &value, 0);
+	m_settings.ram32 = value != 0;
+	m_port.enable_ramdisk(m_settings.ram32);
 }
 
 AppletiniSmartPort::Unit AppletiniCard::DescribeUnit(BYTE drive)
 {
 	const auto& image = GetDrive(drive);
 	if (!image.m_imagehandle)
-		return {};
+		return {false, 0, false, !image.m_unavailablePath.empty()};
 
 	const ImageInfo& info = *image.m_imagehandle;
 	const UINT size = info.uImageSize >= info.uOffset ? info.uImageSize - info.uOffset : 0;
 	return {true, size / HD_BLOCK_SIZE, image.m_bWriteProtected, true};
 }
 
-void AppletiniCard::SetRamDiskEnabled(bool enabled)
+void AppletiniCard::ApplySettings(const AppletiniSettings& settings)
 {
-	m_port.enable_ramdisk(enabled);
-	RegSaveValue(RegGetConfigSlotSection(m_slot).c_str(), kRamDiskKey, true, enabled);
+	const bool clockChanged = m_settings.clockHz != settings.clockHz || m_settings.ignoreC074 != settings.ignoreC074;
+	m_settings = settings;
+	m_port.enable_ramdisk(settings.ram32);
+	if (clockChanged)
+		ApplyClock();
+	const std::string section = RegGetConfigSlotSection(m_slot);
+	RegSaveString(section.c_str(), kClockKey, true, std::to_string(settings.clockHz));
+	RegSaveValue(section.c_str(), kIgnoreKey, true, settings.ignoreC074);
+	RegSaveValue(section.c_str(), kRamWorksKey, true, settings.ramWorks);
+	RegSaveValue(section.c_str(), kRamDiskKey, true, settings.ram32);
+}
+
+void AppletiniCard::ApplyClock() const
+{
+	CpuSetAppletiniClock(m_speedControl && !m_settings.ignoreC074 ? 0 : m_settings.clockHz);
+}
+
+void AppletiniCard::WriteSpeedControl(BYTE value)
+{
+	if (!m_settings.clockHz || m_settings.ignoreC074 || m_speedControl == 3)
+		return;
+	const bool wasSlow = m_speedControl != 0;
+	m_speedControl = value & 3;
+	if (wasSlow != (m_speedControl != 0))
+		ApplyClock();
+}
+
+void AppletiniCard::Deactivate()
+{
+	if (m_expansionRom)
+	{
+		CpuSetAppletiniClock(0);
+		GetVideo().ResetAppletiniVideo();
+		m_expansionRom = nullptr;
+	}
+}
+
+AppletiniCard::~AppletiniCard()
+{
+	Deactivate();
+}
+
+void AppletiniCard::Destroy()
+{
+	Deactivate();
+	HarddiskInterfaceCard::Destroy();
 }
 
 void AppletiniCard::InitializeIO(LPBYTE pCxRomPeripheral)
@@ -102,7 +168,8 @@ void AppletiniCard::InitializeIO(LPBYTE pCxRomPeripheral)
 	if (!slotRom || !m_expansionRom)
 		throw std::runtime_error("Missing Appletini ONE firmware");
 	memcpy(pCxRomPeripheral + m_slot * APPLE_SLOT_SIZE, slotRom, APPLE_SLOT_SIZE);
-	RegisterIoHandler(m_slot, nullptr, nullptr, nullptr, nullptr, this, m_expansionRom, IOExpansion);
+	RegisterIoHandler(m_slot, AppletiniDevSel, AppletiniDevSel, nullptr, nullptr, this, m_expansionRom, IOExpansion);
+	ApplyClock();
 }
 
 BYTE __stdcall AppletiniCard::IOExpansion(WORD, WORD address, BYTE write, BYTE value, ULONG cycles)
@@ -131,6 +198,9 @@ BYTE __stdcall AppletiniCard::IOExpansion(WORD, WORD address, BYTE write, BYTE v
 void AppletiniCard::Reset(bool powerCycle)
 {
 	HarddiskInterfaceCard::Reset(powerCycle);
+	m_speedControl = 0;
+	ApplyClock();
+	GetVideo().ResetAppletiniVideo();
 	m_port.reset();
 	if (powerCycle && m_port.ramdisk_enabled())
 	{
@@ -196,9 +266,18 @@ void AppletiniCard::SaveSnapshot(YamlSaveHelper& yaml)
 	SaveFifo(yaml, "Command FIFO", m_port.command_);
 	SaveFifo(yaml, "Response FIFO", m_port.response_);
 	for (UINT drive = 0; drive < NUM_HARDDISKS; ++drive)
-		if (GetDrive(drive).m_imageloaded)
+	{
+		const auto& image = GetDrive(drive);
+		if (image.m_imageloaded)
 			SaveSnapshotHDDUnit(yaml, drive);
+		else if (!image.m_unavailablePath.empty())
+			yaml.SaveString(("Unavailable Unit " + std::to_string(drive + 1)).c_str(), image.m_unavailablePath);
+	}
 	SaveRamDisk(yaml);
+	yaml.SaveUint("CPU Clock Hz", m_settings.clockHz);
+	yaml.SaveBool("Ignore C074", m_settings.ignoreC074);
+	yaml.SaveBool("RamWorks Enabled", m_settings.ramWorks);
+	yaml.SaveHexUint8("Speed Control", m_speedControl);
 	yaml.SaveUint("Preflight Family", m_port.preflight_family_);
 	SaveFifo(yaml, "Preflight Prefix", m_port.preflight_prefix_);
 	yaml.SaveUint("AMEM Last Error", m_port.amem_.last_error_);
@@ -218,8 +297,29 @@ bool AppletiniCard::LoadSnapshot(YamlLoadHelper& yaml, UINT version)
 	for (UINT drive = 0; drive < NUM_HARDDISKS; ++drive)
 		Unplug(drive);
 	for (UINT drive = 0; drive < NUM_HARDDISKS; ++drive)
-		LoadSnapshotHDDUnit(yaml, drive, kHddUnitSchema);
+	{
+		bool reserved = false;
+		const std::string path = yaml.LoadString_NoThrow("Unavailable Unit " + std::to_string(drive + 1), reserved);
+		if (reserved)
+			Insert(drive, path);
+		else
+			LoadSnapshotHDDUnit(yaml, drive, kHddUnitSchema);
+	}
 	LoadRamDisk(yaml);
+	m_settings = AppletiniSettings{};
+	m_settings.ram32 = m_port.ramdisk_enabled();
+	m_speedControl = 0;
+	if (version >= 3)
+	{
+		m_settings.clockHz = yaml.LoadUint("CPU Clock Hz");
+		m_settings.ignoreC074 = yaml.LoadBool("Ignore C074");
+		m_settings.ramWorks = yaml.LoadBool("RamWorks Enabled");
+		const UINT control = yaml.LoadUint("Speed Control");
+		if (!IsValidClock(m_settings.clockHz) || control > 3)
+			throw std::runtime_error("Invalid Appletini clock setting");
+		m_speedControl = static_cast<BYTE>(control);
+	}
+	ApplyClock();
 	if (version >= 2)
 	{
 		const UINT family = yaml.LoadUint("Preflight Family");
