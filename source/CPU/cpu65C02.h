@@ -95,24 +95,31 @@ static uint32_t Cpu65C02(uint32_t uTotalCycles, const bool bVideoUpdate)
 	do
 	{
 		UINT uExtraCycles = 0;
-		BYTE iOpcode;
+		BYTE iOpcode = 0; // Use interrupt timing if IRQ or NMI runs before the fetch.
 
 // NTSC_BEGIN
 		ULONG uPreviousCycles = uExecutedCycles;
+		const bool isZ80 = GetActiveCpu() == CPU_Z80;
+		const uint32_t busStep = isZ80 ? 0 : g_appletiniBusStep;
+		const bool turbo = g_appletiniTargetHz == kAppletiniTurbo;
 // NTSC_END
 
-		if (GetActiveCpu() == CPU_Z80)
+		if (isZ80)
 		{
 			const UINT uZ80Cycles = z80_mainloop(uTotalCycles, uExecutedCycles); CYC(uZ80Cycles)
 		}
 		else if (NMI(uExecutedCycles, flagc, flagn, flagv, flagz) || IRQ(uExecutedCycles, flagc, flagn, flagv, flagz))
 		{
+			if (turbo)
+				g_appletiniTurboTicks = 13; // Interrupt stack and vector accesses.
 			// Allow AppleWin debugger's single-stepping to just step the pending IRQ
 		}
 		else
 		{
 			HEATMAP_X( regs.pc );
 			Fetch(iOpcode, uExecutedCycles);
+			if (turbo)
+				AppletiniTurboFetch(static_cast<WORD>(regs.pc - 1), iOpcode);
 
 			switch (iOpcode)
 			{
@@ -376,14 +383,15 @@ static uint32_t Cpu65C02(uint32_t uTotalCycles, const bool bVideoUpdate)
 			}
 		}
 
-		CheckSynchronousInterruptSources(uExecutedCycles - uPreviousCycles, uExecutedCycles);
+		if (busStep || g_appletiniSlotSlowCycles)
+			uExecutedCycles = uPreviousCycles + AppletiniBusCycles(uExecutedCycles - uPreviousCycles, busStep, turbo, iOpcode);
+		const ULONG busCycles = uExecutedCycles - uPreviousCycles;
+		if (busCycles)
+			CheckSynchronousInterruptSources(busCycles, uExecutedCycles);
 
 // NTSC_BEGIN
-		if ( bVideoUpdate )
-		{
-			ULONG uElapsedCycles = uExecutedCycles - uPreviousCycles;
-			NTSC_VideoUpdateCycles( uElapsedCycles );
-		}
+		if (bVideoUpdate && busCycles)
+			NTSC_VideoUpdateCycles(busCycles);
 // NTSC_END
 
 	} while (uExecutedCycles < uTotalCycles);

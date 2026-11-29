@@ -14,6 +14,7 @@ enum AppMode_e g_nAppMode = MODE_RUNNING;
 SynchronousEventManager g_SynchronousEventMgr;
 
 // From Memory.cpp
+AppletiniWriteObserver g_appletiniWriteObserver = nullptr;
 LPBYTE         memshadow[0x100];	// init() just sets to mem pointers
 LPBYTE         memwrite[0x100];		// init() just sets to mem pointers
 BYTE           memreadPageType[0x100];
@@ -82,6 +83,13 @@ static __forceinline int Fetch_alt(BYTE& iOpcode, ULONG uExecutedCycles)
 static __forceinline void DoIrqProfiling(uint32_t uCycles)
 {
 }
+
+static constexpr uint32_t g_appletiniBusStep = 0; // Native CPU cycle tests.
+static constexpr UINT g_appletiniSlotSlowCycles = 0;
+static UINT g_appletiniTurboTicks = 0;
+static void AppletiniTurboFetch(WORD, BYTE) {}
+static constexpr UINT g_appletiniTargetHz = 0;
+static ULONG AppletiniBusCycles(ULONG cycles, uint32_t, bool, BYTE) { return cycles; }
 
 static __forceinline void CheckSynchronousInterruptSources(UINT cycles, ULONG uExecutedCycles)
 {

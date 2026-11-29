@@ -90,6 +90,13 @@
     <ClInclude Include="source\DiskLog.h" />
     <ClInclude Include="source\FourPlay.h" />
     <ClInclude Include="source\FrameBase.h" />
+    <ClInclude Include="source\Appletini.h" />
+    <ClInclude Include="source\AppletiniDisplay.h" />
+    <ClInclude Include="source\AppletiniVideo.h" />
+    <ClInclude Include="source\AppletiniTextOverlay.h" />
+    <ClInclude Include="source\AppletiniTextOverlayFont.h" />
+    <ClInclude Include="source\AppletiniSmartPort.h" />
+    <ClInclude Include="source\AppletiniMemoryApi.h" />
     <ClInclude Include="source\Harddisk.h" />
     <ClInclude Include="source\Interface.h" />
     <ClInclude Include="source\Joystick.h" />
@@ -205,6 +212,11 @@
     <ClCompile Include="source\DiskFormatTrack.cpp" />
     <ClCompile Include="source\DiskImage.cpp" />
     <ClCompile Include="source\DiskImageHelper.cpp" />
+    <ClCompile Include="source\Appletini.cpp" />
+    <ClCompile Include="source\AppletiniDisplay.cpp" />
+    <ClCompile Include="source\AppletiniVideo.cpp" />
+    <ClCompile Include="source\AppletiniTextOverlay.cpp" />
+    <ClCompile Include="source\AppletiniTextOverlayFont.cpp" />
     <ClCompile Include="source\Harddisk.cpp" />
     <ClCompile Include="source\Joystick.cpp" />
     <ClCompile Include="source\Keyboard.cpp" />
@@ -333,6 +345,8 @@
     <None Include="resource\Freezes_Non-autostart_F8_Rom.rom" />
     <None Include="resource\HDC-SmartPort.bin" />
     <None Include="resource\Hddrvr-v2.bin" />
+    <None Include="resource\Appletini_C700.rom" />
+    <None Include="resource\Appletini_C800.rom" />
     <None Include="resource\Hddrvr.bin" />
     <None Include="resource\Mockingboard-D.rom" />
     <None Include="resource\MouseInterface.rom" />
