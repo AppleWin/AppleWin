@@ -306,7 +306,7 @@ USHORT SY6522::GetTimer1Counter(BYTE reg)
 	USHORT counter = m_regs.TIMER1_COUNTER.w;	// NB. don't update the real T1C
 	bool timerIrqDelay = m_timer1IrqDelay;		// NB. don't update the real timer1IrqDelay
 	const UINT opcodeCycles = GetOpcodeCyclesForRead(reg);
-	const UINT opcodeCycleAdjust = CpuGetPeripheralCycleOffset(opcodeCycles ? opcodeCycles - 1 : 0);
+	const UINT opcodeCycleAdjust = CpuGetPeripheralCycleOffset(opcodeCycles, true);
 	if (CheckTimerUnderflow(counter, timerIrqDelay, opcodeCycleAdjust))
 		OnTimer1Underflow(counter);
 	return counter;
@@ -315,7 +315,7 @@ USHORT SY6522::GetTimer1Counter(BYTE reg)
 USHORT SY6522::GetTimer2Counter(BYTE reg)
 {
 	const UINT opcodeCycles = GetOpcodeCyclesForRead(reg);
-	const UINT opcodeCycleAdjust = CpuGetPeripheralCycleOffset(opcodeCycles ? opcodeCycles - 1 : 0);
+	const UINT opcodeCycleAdjust = CpuGetPeripheralCycleOffset(opcodeCycles, true);
 	return m_regs.TIMER2_COUNTER.w - opcodeCycleAdjust;
 }
 

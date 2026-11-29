@@ -26,7 +26,7 @@ AppleWin-x64.exe -model apple2ee -s2 mouse -s4 phasor -s7 appletini -s7h1 DOOM-G
 
 The display reads Super Hi-Res pixels, scanline controls and palettes from base auxiliary memory while the CPU selects other banks. SmartPort controller status/control selector $80 supplies the AMEM copy/fill API.
 
-In **Slots**, open the slot 7 options and set **CPU speed** to **33.333 MHz** for the DOOM configuration. Keep AppleWin's main speed at its normal setting. The Appletini options also provide 2.8 MHz, 7 MHz, 14 MHz and a host-calibrated Unlimited setting. The virtual mouse and Phasor use the Apple II bus clock. Each Mockingboard or Phasor access restarts a 512-cycle interval at native speed, which lets software detect the sound card at any accelerator setting.
+In **Slots**, open the slot 7 options and set **CPU speed** to **33.333 MHz** for the DOOM configuration. Keep AppleWin's main speed at its normal setting. The Appletini options also provide 2.8 MHz, 7 MHz, 14 MHz, TURBO and a host-calibrated Unlimited setting. TURBO approximates the [F1.3.11 accelerator](https://github.com/hasseily/appletini-one/blob/F1.3.11/docs/releases/F1.3.11.md) on the enhanced IIe. Its throughput depends on the instructions and how often the FPGA can fetch code from its cache. The virtual mouse and Phasor use the Apple II bus clock. Each Mockingboard or Phasor access restarts a 512-cycle interval at native speed, which lets software detect the sound card at any accelerator setting.
 
 ## Compatibility and checks
 

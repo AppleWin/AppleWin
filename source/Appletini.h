@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #pragma once
 
+#include "CPU.h"
 #include "Harddisk.h"
 #include "AppletiniSmartPort.h"
 
 struct AppletiniSettings
 {
-	static constexpr UINT clockChoices[] = {0, 2800000, 7000000, 14000000, 33333333, UINT_MAX};
+	static constexpr UINT clockChoices[] = {0, 2800000, 7000000, 14000000, 33333333, kAppletiniTurbo, UINT_MAX};
 	UINT clockHz = 0;
 	bool ignoreC074 = false;
 	UINT ramWorksMB = 8;

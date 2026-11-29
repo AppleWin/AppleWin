@@ -17,7 +17,7 @@ from slot7_boot import close_emulator, frame_window, message, read_word, snapsho
 IMAGE_HASH = "262e1204b5c61f0e184ee3a34706e002fd6257a5f418d92d5e2eb5db9282226d"
 # RGB SHA-256 from independently decoding both fields and line palettes of TITLE.3200.
 TITLE_RGB_HASH = "a44adec9468e1eb809dd4ed612f08a9d2096dbfd92eb4f836beb6c1d544a5172"
-CLOCKS = (0, 2800000, 7000000, 14000000, 33333333, 0xffffffff)
+CLOCKS = (0, 2800000, 7000000, 14000000, 33333333, 0xfffffffe, 0xffffffff)
 
 
 def menu(ram, shortcuts):

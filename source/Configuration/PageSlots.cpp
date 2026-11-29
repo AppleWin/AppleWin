@@ -756,7 +756,7 @@ INT_PTR CALLBACK CPageSlots::DlgProcAppletini(HWND hWnd, UINT message, WPARAM wp
 	{
 	case WM_INITDIALOG:
 		{
-			const char choices[] = "Native\0" "2.8 MHz\0" "7 MHz\0" "14 MHz\0" "33.333 MHz\0" "Unlimited\0";
+			const char choices[] = "Native\0" "2.8 MHz\0" "7 MHz\0" "14 MHz\0" "33.333 MHz\0" "TURBO\0" "Unlimited\0";
 			const auto speed = std::find(std::begin(speeds), std::end(speeds), settings.clockHz);
 			ms_this->m_PropertySheetHelper.FillComboBox(hWnd, IDC_APPLETINI_CLOCK, choices, int(speed - std::begin(speeds)));
 			CheckDlgButton(hWnd, IDC_APPLETINI_IGNORE_C074, settings.ignoreC074 ? BST_CHECKED : BST_UNCHECKED);

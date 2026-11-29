@@ -1,9 +1,10 @@
-; Count slot 4 Phasor VIA timer ticks across a fixed CPU loop and a VBL.
+; Count slot 4 Phasor VIA timer ticks across two CPU loops and a VBL.
 !cpu 6502
 * = $2000
 result = $3000
 t1lo = $c414
 t1hi = $c415
+count = $70c0                ; RAM outside the text and graphics pages.
 
         jsr $bf00
         !byte $80                 ; Read the previous run number.
@@ -38,6 +39,10 @@ inner: dec count
         sta result+4,y
         txa
         sta result+5,y
+        jsr measure_mix
+        sta result+80,y
+        txa
+        sta result+81,y
         jsr vbl_edge
         jsr start_timer
         jsr vbl_edge
@@ -90,7 +95,7 @@ visible:
         bpl visible
         rts
 
-count: !byte 0
+        !align 3,0
 switches:
         ; Original speed, temporary slow, restore, second slow state,
         ; restore (low two bits matter), sticky slow, attempted restore.
@@ -99,3 +104,39 @@ switches:
 passed: !text "PASS"
 params: !byte 3,$70
         !word result,marker_block
+
+        ; Short version of the CPUSPEED diagnostic's RAM-resident workload.
+        ; 48 blocks take 49,151 native clocks, within the VIA timer range.
+measure_mix:
+        jsr start_timer
+        lda #48
+        sta $06
+        lda #0
+        sta $07
+mix_block:
+        ldx #71
+mix:    adc #$27
+        rol
+        eor #$5a
+        bit $06
+        dex
+        bne mix
+mix_end:
+        bit $06
+        nop
+        lda $06
+        sec
+        sbc #1
+        sta $06
+        lda $07
+        sbc #0
+        sta $07
+        ora $06
+        bne mix_block
+mix_block_end:
+        ; Match the instruction-word alignment used to measure both FPGA loops.
+        !if (inner & 3) != 3 { !error "DEC loop alignment changed" }
+        !if (mix & 3) != 3 { !error "CPUSPEED loop alignment changed" }
+        !if >mix != >mix_end { !error "Timed branch crosses a page" }
+        !if >mix_block != >mix_block_end { !error "Timed branch crosses a page" }
+        jmp read_timer
