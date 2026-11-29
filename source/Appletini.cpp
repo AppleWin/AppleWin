@@ -14,13 +14,19 @@
 
 namespace
 {
-	constexpr UINT kSnapshotVersion = 3;
+	constexpr UINT kSnapshotVersion = 4;
 	constexpr UINT kHddUnitSchema = 6; // Includes both filename and absolute path.
 	constexpr UINT kRamBankSize = 64 * 1024;
 	constexpr char kRamDiskKey[] = "Appletini RAM32";
 	constexpr char kClockKey[] = "Appletini Clock Hz";
 	constexpr char kIgnoreKey[] = "Appletini Ignore C074";
-	constexpr char kRamWorksKey[] = "Appletini RamWorks";
+	constexpr char kRamWorksKey[] = "Appletini RamWorks"; // Legacy enable flag
+	constexpr char kRamWorksSizeKey[] = "Appletini RamWorks MB";
+
+	bool IsValidRamWorksSize(UINT sizeMB)
+	{
+		return sizeMB == 0 || sizeMB == 8 || sizeMB == 16;
+	}
 
 	bool IsValidClock(UINT hz)
 	{
@@ -94,7 +100,10 @@ AppletiniCard::AppletiniCard(UINT slot)
 	RegLoadValue(section.c_str(), kIgnoreKey, true, &value, 0);
 	m_settings.ignoreC074 = value != 0;
 	RegLoadValue(section.c_str(), kRamWorksKey, true, &value, 1);
-	m_settings.ramWorks = value != 0;
+	m_settings.ramWorksMB = value ? 8 : 0;
+	if (RegLoadValue(section.c_str(), kRamWorksSizeKey, true, &value) && IsValidRamWorksSize(value))
+		m_settings.ramWorksMB = value;
+	m_port.amem_.set_ramworks_16mb(m_settings.ramWorksMB == 16);
 	RegLoadValue(section.c_str(), kRamDiskKey, true, &value, 0);
 	m_settings.ram32 = value != 0;
 	m_port.enable_ramdisk(m_settings.ram32);
@@ -115,13 +124,15 @@ void AppletiniCard::ApplySettings(const AppletiniSettings& settings)
 {
 	const bool clockChanged = m_settings.clockHz != settings.clockHz || m_settings.ignoreC074 != settings.ignoreC074;
 	m_settings = settings;
+	m_port.amem_.set_ramworks_16mb(settings.ramWorksMB == 16);
 	m_port.enable_ramdisk(settings.ram32);
 	if (clockChanged)
 		ApplyClock();
 	const std::string section = RegGetConfigSlotSection(m_slot);
 	RegSaveString(section.c_str(), kClockKey, true, std::to_string(settings.clockHz));
 	RegSaveValue(section.c_str(), kIgnoreKey, true, settings.ignoreC074);
-	RegSaveValue(section.c_str(), kRamWorksKey, true, settings.ramWorks);
+	RegSaveValue(section.c_str(), kRamWorksKey, true, settings.ramWorksMB != 0);
+	RegSaveValue(section.c_str(), kRamWorksSizeKey, true, settings.ramWorksMB);
 	RegSaveValue(section.c_str(), kRamDiskKey, true, settings.ram32);
 }
 
@@ -276,7 +287,7 @@ void AppletiniCard::SaveSnapshot(YamlSaveHelper& yaml)
 	SaveRamDisk(yaml);
 	yaml.SaveUint("CPU Clock Hz", m_settings.clockHz);
 	yaml.SaveBool("Ignore C074", m_settings.ignoreC074);
-	yaml.SaveBool("RamWorks Enabled", m_settings.ramWorks);
+	yaml.SaveUint("RamWorks MB", m_settings.ramWorksMB);
 	yaml.SaveHexUint8("Speed Control", m_speedControl);
 	yaml.SaveUint("Preflight Family", m_port.preflight_family_);
 	SaveFifo(yaml, "Preflight Prefix", m_port.preflight_prefix_);
@@ -313,12 +324,15 @@ bool AppletiniCard::LoadSnapshot(YamlLoadHelper& yaml, UINT version)
 	{
 		m_settings.clockHz = yaml.LoadUint("CPU Clock Hz");
 		m_settings.ignoreC074 = yaml.LoadBool("Ignore C074");
-		m_settings.ramWorks = yaml.LoadBool("RamWorks Enabled");
+		m_settings.ramWorksMB = version >= 4 ? yaml.LoadUint("RamWorks MB") : (yaml.LoadBool("RamWorks Enabled") ? 8 : 0);
+		if (!IsValidRamWorksSize(m_settings.ramWorksMB))
+			throw std::runtime_error("Invalid Appletini RamWorks size");
 		const UINT control = yaml.LoadUint("Speed Control");
 		if (!IsValidClock(m_settings.clockHz) || control > 3)
 			throw std::runtime_error("Invalid Appletini clock setting");
 		m_speedControl = static_cast<BYTE>(control);
 	}
+	m_port.amem_.set_ramworks_16mb(m_settings.ramWorksMB == 16);
 	ApplyClock();
 	if (version >= 2)
 	{

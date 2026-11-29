@@ -42,7 +42,7 @@ public:
         preflight_prefix_.clear();
         preflight_family_ = 0;
         ready_ = false;
-        amem_ = AppletiniMemoryApi{};
+        amem_.reset_results();
     }
     void data_write(uint8_t value) {
         // Match the hardware's 1024-byte FIFO: writes when full are ignored.

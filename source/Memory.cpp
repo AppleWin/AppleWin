@@ -2069,11 +2069,13 @@ void MemInitialize()
 
 #ifdef RAMWORKS
 	const SS_CARDTYPE auxType = GetCardMgr().QueryAux();
-	g_appletiniRamWorks = IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini &&
-		(auxType == CT_Empty || auxType == CT_Extended80Col) &&
-		static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).IsRamWorksEnabled();
+	UINT appletiniBanks = 0;
+	if (IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini &&
+		(auxType == CT_Empty || auxType == CT_Extended80Col))
+		appletiniBanks = static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).GetRamWorksBankCount();
+	g_appletiniRamWorks = appletiniBanks != 0;
 	if (g_appletiniRamWorks)
-		g_uMaxExBanks = 128;
+		g_uMaxExBanks = appletiniBanks;
 	else if (GetCardMgr().QueryAux() != CT_RamWorksIII)
 		g_uMaxExBanks = 1;
 	if (g_appletiniRamWorks || GetCardMgr().QueryAux() == CT_RamWorksIII)

@@ -760,7 +760,8 @@ INT_PTR CALLBACK CPageSlots::DlgProcAppletini(HWND hWnd, UINT message, WPARAM wp
 			const auto speed = std::find(std::begin(speeds), std::end(speeds), settings.clockHz);
 			ms_this->m_PropertySheetHelper.FillComboBox(hWnd, IDC_APPLETINI_CLOCK, choices, int(speed - std::begin(speeds)));
 			CheckDlgButton(hWnd, IDC_APPLETINI_IGNORE_C074, settings.ignoreC074 ? BST_CHECKED : BST_UNCHECKED);
-			CheckDlgButton(hWnd, IDC_APPLETINI_RAMWORKS, settings.ramWorks ? BST_CHECKED : BST_UNCHECKED);
+			ms_this->m_PropertySheetHelper.FillComboBox(hWnd, IDC_APPLETINI_RAMWORKS,
+				"Disabled\0" "8 MB\0" "16 MB\0", settings.ramWorksMB / 8);
 			CheckDlgButton(hWnd, IDC_APPLETINI_RAM32, settings.ram32 ? BST_CHECKED : BST_UNCHECKED);
 			return TRUE;
 		}
@@ -781,7 +782,9 @@ INT_PTR CALLBACK CPageSlots::DlgProcAppletini(HWND hWnd, UINT message, WPARAM wp
 				if (choice >= 0 && static_cast<size_t>(choice) < std::size(speeds))
 					settings.clockHz = speeds[choice];
 				settings.ignoreC074 = IsDlgButtonChecked(hWnd, IDC_APPLETINI_IGNORE_C074) == BST_CHECKED;
-				settings.ramWorks = IsDlgButtonChecked(hWnd, IDC_APPLETINI_RAMWORKS) == BST_CHECKED;
+				const LRESULT size = SendDlgItemMessage(hWnd, IDC_APPLETINI_RAMWORKS, CB_GETCURSEL, 0, 0);
+				if (size >= 0 && size <= 2)
+					settings.ramWorksMB = static_cast<UINT>(size) * 8;
 				settings.ram32 = IsDlgButtonChecked(hWnd, IDC_APPLETINI_RAM32) == BST_CHECKED;
 				EndDialog(hWnd, IDOK);
 				return TRUE;

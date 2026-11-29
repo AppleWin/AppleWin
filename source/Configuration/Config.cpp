@@ -300,7 +300,7 @@ bool CConfigNeedingRestart::operator== (const CConfigNeedingRestart& other) cons
 		m_tfeInterface == other.m_tfeInterface &&
 		m_tfeVirtualDNS == other.m_tfeVirtualDNS &&
 		m_RamWorksMemorySize == other.m_RamWorksMemorySize &&
-		(m_Slot[SLOT7] != CT_Appletini || m_appletini.ramWorks == other.m_appletini.ramWorks) &&
+		(m_Slot[SLOT7] != CT_Appletini || m_appletini.ramWorksMB == other.m_appletini.ramWorksMB) &&
 		memcmp(m_SaturnMemorySize, other.m_SaturnMemorySize, sizeof(m_SaturnMemorySize)) == 0 &&
 		m_serialPortItem == other.m_serialPortItem &&
 		memcmp(m_diskII13SectorFirmware, other.m_diskII13SectorFirmware, sizeof(m_diskII13SectorFirmware)) == 0 &&

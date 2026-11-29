@@ -67,13 +67,13 @@ def check_audio(wav, cuts, output):
                     clip.writeframes(pcm)
 
 
-def run(exe, image, temp, hz, output, timeout):
+def run(exe, image, temp, hz, ram_mb, output, timeout):
     disk = temp / "Ultim8.hdv"
     shutil.copyfile(image, disk)
     config = ("Emulation Speed=10\nVideo Emulation=4\nVideo Style=3\nVideo Refresh Rate=1\n"
               "[Configuration\\Slot Auxiliary]\nCard type=0\n"
               "[Configuration\\Slot 4]\nCard type=9\n"
-              f"[Configuration\\Slot 7]\nCard type=26\nAppletini RamWorks=1\nAppletini Clock Hz={hz}\n")
+              f"[Configuration\\Slot 7]\nCard type=26\nAppletini RamWorks MB={ram_mb}\nAppletini Clock Hz={hz}\n")
     wav = temp / "phasor.wav"
     process = start_emulator(exe, disk, ["-s4", "phasor", "-wav-mockingboard", wav], config=config)
     try:
@@ -114,7 +114,7 @@ def run(exe, image, temp, hz, output, timeout):
     finally:
         close_emulator(process)
     check_audio(wav, cuts, output)
-    print(f"PASS {hz}: Brooks title, HGR launcher, Extras, native Phasor jukebox and stereo audio", flush=True)
+    print(f"PASS {hz} Hz, {ram_mb} MB: Brooks title, HGR launcher, Extras, native Phasor jukebox and stereo audio", flush=True)
 
 
 def main():
@@ -122,6 +122,7 @@ def main():
     parser.add_argument("executable", type=Path)
     parser.add_argument("image", type=Path)
     parser.add_argument("--hz", type=int, choices=CLOCKS, nargs="+", default=CLOCKS)
+    parser.add_argument("--ram-mb", type=int, choices=(8, 16), default=8)
     parser.add_argument("--timeout", type=float, default=35, help="seconds per guest transition")
     parser.add_argument("--evidence", type=Path, help="keep screenshots and audio clips for each speed")
     args = parser.parse_args()
@@ -132,7 +133,7 @@ def main():
         if output:
             output.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix="applewin-ultim8-") as tmp:
-            run(args.executable.resolve(), args.image, Path(tmp), hz, output, args.timeout)
+            run(args.executable.resolve(), args.image, Path(tmp), hz, args.ram_mb, output, args.timeout)
 
 
 if __name__ == "__main__":

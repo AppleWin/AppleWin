@@ -520,7 +520,7 @@ bool CPropertySheetHelper::HardwareConfigChanged(HWND hWnd)
 		else if (m_ConfigNew.m_SlotAux == CT_RamWorksIII && CONFIG_CHANGED(m_RamWorksMemorySize))
 			strMsgMain += ". RamWorks III memory size changed\n";
 
-		if (m_ConfigNew.m_Slot[SLOT7] == CT_Appletini && CONFIG_CHANGED(m_appletini.ramWorks))
+		if (m_ConfigNew.m_Slot[SLOT7] == CT_Appletini && CONFIG_CHANGED(m_appletini.ramWorksMB))
 			strMsgMain += ". Appletini RamWorks configuration changed\n";
 
 		if (memcmp(m_ConfigOld.m_SaturnMemorySize, m_ConfigNew.m_SaturnMemorySize, sizeof(m_ConfigOld.m_SaturnMemorySize)) != 0)

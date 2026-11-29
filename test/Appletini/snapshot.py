@@ -61,11 +61,12 @@ def save_state(process):
     user32.SendMessageW(handles[0], 0x0402, 0, 0)  # WM_USER_SAVESTATE
 
 
-def check_state(executable, directory, aux_args):
+def check_state(executable, directory, aux_args, ramworks_mb=8):
     implicit = "-r" not in aux_args
     # Switch between a 2-bank auxiliary card and Appletini's own 128 banks
     # across load. The .SYSTEM verifies data in both the active and base banks.
-    bank = 126 if implicit else 1
+    num_banks = (255 if ramworks_mb == 16 else 128) if implicit else 2
+    bank = num_banks - 1
     image, marker, data = make_guest_disk(directory, HERE / "snapshot.a",
                                           [f"-Daux_test_bank={bank}"])
     missing = directory / "missing.hdv"
@@ -74,6 +75,7 @@ def check_state(executable, directory, aux_args):
     (directory / "guest.ini").write_text(
         f"[Configuration]\nVersion={version}\n[Configuration\\Slot 7]\n"
         f"Card type=26\nAppletini Clock Hz=33333333\nAppletini RAM32=1\n"
+        f"Appletini RamWorks MB={ramworks_mb}\n"
         f"Last Harddisk Image 2={missing}\n")
     # Unit 1 is the ProDOS HDV, unit 2 remains reserved, and RAM32 gets unit 3.
     process = launch(executable, directory,
@@ -90,7 +92,8 @@ def check_state(executable, directory, aux_args):
             raise RuntimeError("The integrated snapshot lost the empty auxiliary slot")
         for pattern in ("Card: Appletini ONE", "CPU Clock Hz: 33333333",
                         "Speed Control: 0x03", "Preflight Family: 1", "RAM32 Enabled: true",
-                        "RAM32 Unit: 2", "Unavailable Unit 2:", f"Num Aux Banks: 0x{(128 if implicit else 2):03X}",
+                        "RAM32 Unit: 2", "Unavailable Unit 2:", f"Num Aux Banks: 0x{num_banks:03X}",
+                        f"RamWorks MB: {ramworks_mb}",
                         r"Command FIFO:\s+Length: 123", r"Preflight Prefix:\s+Length: 6"):
             if not re.search(pattern, saved):
                 raise RuntimeError(f"Unexpected snapshot, missing {pattern!r}")
@@ -119,11 +122,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
     args = parser.parse_args()
-    for aux_args in ([], ["-aux", "empty"], ["-r", "2"]):
+    for mb, aux_args in ((8, []), (8, ["-aux", "empty"]), (16, ["-aux", "empty"]), (16, ["-r", "2"])):
         with tempfile.TemporaryDirectory(prefix="applewin-appletini-state-") as tmp:
-            check_state(args.executable.resolve(), Path(tmp), aux_args)
+            check_state(args.executable.resolve(), Path(tmp), aux_args, mb)
     print("PASS: restored Appletini partial block write, reserved unit, RAM32, "
-          "clock latch, and auxiliary RAM in all three auxiliary configurations.")
+          "clock latch, and auxiliary RAM with integrated 8/16 MB RAM and a separate auxiliary card.")
 
 
 if __name__ == "__main__":

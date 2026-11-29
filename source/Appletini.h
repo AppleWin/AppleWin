@@ -9,7 +9,7 @@ struct AppletiniSettings
 	static constexpr UINT clockChoices[] = {0, 2800000, 7000000, 14000000, 33333333, UINT_MAX};
 	UINT clockHz = 0;
 	bool ignoreC074 = false;
-	bool ramWorks = true;
+	UINT ramWorksMB = 8;
 	bool ram32 = false;
 };
 
@@ -28,7 +28,11 @@ public:
 
 	const AppletiniSettings& GetSettings() const { return m_settings; }
 	void ApplySettings(const AppletiniSettings& settings);
-	bool IsRamWorksEnabled() const { return m_settings.ramWorks; }
+	UINT GetRamWorksBankCount() const
+	{
+		// The 16 MB FPGA translates logical AUX banks 0..254 to physical 1..255.
+		return m_settings.ramWorksMB == 16 ? 255 : m_settings.ramWorksMB * 16;
+	}
 	void WriteSpeedControl(BYTE value);
 
 private:

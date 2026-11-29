@@ -13,7 +13,7 @@
    A 65C02 program reaches it through the Appletini SmartPort controller,
    unit 0, selector $80: STATUS returns a 32-byte capability and result
    block, CONTROL executes a list of up to 16 COPY/FILL descriptors between
-   MAIN, base AUX and RamWorks banks 1-126. Descriptor endpoints are
+   MAIN, base AUX and RamWorks banks 1-126 (1-254 in 16 MB mode). Descriptor endpoints are
    physical: they ignore RAMRD, RAMWRT and the selected RamWorks bank.
 
    The real card holds the vTW CPU while its ARM or FPGA moves the data.
@@ -29,7 +29,6 @@ public:
     static constexpr std::size_t HEADER_SIZE = 8;
     static constexpr std::size_t DESCRIPTOR_SIZE = 16;
     static constexpr uint8_t MAX_DESCRIPTORS = 16;
-    static constexpr uint8_t MAX_AUX_BANK = 126;
     static constexpr uint16_t MIN_ADDR = 0x0200;
     static constexpr uint32_t LIMIT_ADDR = 0xC000;
     static constexpr uint16_t DMA_CHUNK = 512;   // legacy STATUS field only
@@ -56,6 +55,17 @@ public:
     // A write access tells AppleWin to mark a CPU-cached page dirty.
     using Memory = uint8_t* (*)(bool aux, unsigned bank, uint16_t address, bool write);
 
+    // F1.3.11 memory_api.c reserves logical $FF. The 8 MB API also
+    // reserves $7F, although the CPU bank register accepts that value.
+    void set_ramworks_16mb(bool enabled) { max_aux_bank_ = enabled ? 254 : 126; }
+
+    void reset_results() {
+        last_error_ = OK;
+        last_completed_descriptors_ = 0;
+        last_completed_bytes_ = 0;
+        last_elapsed_us_ = 0;
+    }
+
     static bool available(Memory memory) {
         return memory && memory(false, 0, MIN_ADDR, false) && memory(true, 0, MIN_ADDR, false);
     }
@@ -70,7 +80,7 @@ public:
         put16(out + 8, FEATURES);
         put16(out + 10, MIN_ADDR);
         put16(out + 12, static_cast<uint16_t>(LIMIT_ADDR));
-        out[14] = MAX_AUX_BANK;
+        out[14] = max_aux_bank_;
         out[15] = available(memory) ? 1 : 0;
         put32(out + 16, micros());
         put16(out + 20, DMA_CHUNK);
@@ -86,10 +96,7 @@ public:
     uint8_t execute(const uint8_t *payload, std::size_t length,
                     Memory memory) {
         const uint32_t started = micros();
-        last_error_ = OK;
-        last_completed_descriptors_ = 0;
-        last_completed_bytes_ = 0;
-        last_elapsed_us_ = 0;
+        reset_results();
         const uint8_t error = run(payload, length, memory);
         last_error_ = error;
         last_elapsed_us_ = micros() - started;
@@ -120,7 +127,7 @@ private:
     friend class AppletiniCard; // Serialize the last CONTROL results in a snapshot.
     struct Endpoint {
         uint8_t space = 0;
-        uint8_t bank = 0;   // logical: MAIN 0, AUX 0-126
+        uint8_t bank = 0;   // logical bank in the selected AUX range
         uint16_t address = 0;
     };
 
@@ -133,6 +140,7 @@ private:
         Endpoint destination;
     };
 
+    uint8_t max_aux_bank_ = 126;
     uint8_t last_error_ = OK;
     uint8_t last_completed_descriptors_ = 0;
     uint32_t last_completed_bytes_ = 0;
@@ -163,13 +171,13 @@ private:
         return e.space == SPACE_MAIN ? 0 : static_cast<uint8_t>(e.bank + 1);
     }
 
-    static uint8_t endpoint(const uint8_t *p, uint16_t length, Endpoint &e) {
+    uint8_t endpoint(const uint8_t *p, uint16_t length, Endpoint &e) const {
         e.space = p[0];
         e.bank = p[1];
         e.address = get16(p + 2);
         if (e.space > SPACE_AUX ||
             (e.space == SPACE_MAIN && e.bank != 0) ||
-            (e.space == SPACE_AUX && e.bank > MAX_AUX_BANK)) {
+            (e.space == SPACE_AUX && e.bank > max_aux_bank_)) {
             return RANGE;
         }
         if (length == 0 || e.address < MIN_ADDR ||

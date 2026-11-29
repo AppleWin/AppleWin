@@ -11,7 +11,7 @@ The emulator ports the Appletini video and SmartPort implementations from GSSqua
 
 ## Running DOOM GS
 
-Use the enhanced Apple IIe, an AppleMouse II in slot 2, a Phasor in slot 4 and Appletini ONE in slot 7. Supply the native 65C02 DOOM.hdv. On the IIe, Appletini supplies 8 MB of banked auxiliary RAM when enabled and the auxiliary slot is empty or contains an extended 80-column card. The standard 1 KB 80-column card and a separate RamWorks III keep their configured memory.
+Use the enhanced Apple IIe, an AppleMouse II in slot 2, a Phasor in slot 4 and Appletini ONE in slot 7. Supply the native 65C02 DOOM.hdv. On the IIe, select **8 MB** (default) or **16 MB** under **RamWorks** in the slot 7 options. Apply the setting and restart the emulated machine. Appletini provides this RAM with an empty auxiliary slot or an extended 80-column card. The standard 1 KB 80-column card and a separate RamWorks III keep their configured memory.
 
 ```bat
 AppleWin-x64.exe -model apple2ee -s2 mouse -s4 phasor -s7 appletini -s7h1 DOOM.hdv
@@ -23,7 +23,7 @@ In **Slots**, open the slot 7 options and set **CPU speed** to **33.333 MHz** fo
 
 ## Compatibility and checks
 
-The slot 7 ROM and block commands follow F1.0.8. The memory API follows the later GSSquared DOOM branch. Appletini also supplies SHR4, 3200-color and PAL256 display modes, A2Li page composition, and the linear text overlay. AppleWin accepts raw HDVs up to 32 MiB. Appletini supports eight SmartPort unit numbers and honors the 2MG write-protect flag.
+The slot 7 ROM and block commands follow F1.0.8. The memory API follows the GSSquared DOOM implementation and the F1.3.11 bank limits. In 16 MB mode the CPU can select auxiliary banks $00 through $FE at $C071 or $C073. Writing $FF keeps the active bank selected. The copy/fill API accepts the same range in this mode. Appletini also supplies SHR4, 3200-color and PAL256 display modes, A2Li page composition, and the linear text overlay. AppleWin accepts raw HDVs up to 32 MiB. Appletini supports eight SmartPort unit numbers and honors the 2MG write-protect flag.
 
 The guest tests use an ACME assembler on PATH, Python 3 and a built Windows executable. The video tests use Pillow. These commands create their own disposable disk images. The game checks take a user-supplied DOOM HDV or the released Ultim8 Ultimas 1.0.2 HDV. They boot disposable copies.
 
