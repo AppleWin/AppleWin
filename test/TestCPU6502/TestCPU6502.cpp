@@ -85,6 +85,7 @@ static __forceinline void DoIrqProfiling(uint32_t uCycles)
 }
 
 static constexpr uint32_t g_appletiniBusStep = 0; // Native CPU cycle tests.
+static constexpr UINT g_appletiniSlotSlowCycles = 0;
 static ULONG AppletiniBusCycles(ULONG cycles, uint32_t) { return cycles; }
 
 static __forceinline void CheckSynchronousInterruptSources(UINT cycles, ULONG uExecutedCycles)

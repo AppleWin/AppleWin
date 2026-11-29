@@ -37,6 +37,7 @@ public:
     void advance(uint64_t cycle);
     void capture_write(uint32_t resolved_address, uint8_t value, uint64_t cycle);
     void capture_gap();
+    void frame_boundary();
     Frame frame(bool shr_canvas, uint64_t cycle, uint64_t milliseconds);
     uint8_t status() const;
     bool capturing() const { return armed_ || busy_; }

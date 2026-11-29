@@ -226,9 +226,7 @@ void AppletiniTextOverlay::capture_gap() {
     pending_ = Pending::Hide;
 }
 
-AppletiniTextOverlay::Frame AppletiniTextOverlay::frame(bool shr, uint64_t cycle, uint64_t milliseconds) {
-    advance(cycle);
-    set_canvas(shr);
+void AppletiniTextOverlay::frame_boundary() {
     if (pending_ != Pending::None) {
         if (pending_ == Pending::Show) {
             active_ = armed_config_;
@@ -242,6 +240,11 @@ AppletiniTextOverlay::Frame AppletiniTextOverlay::frame(bool shr, uint64_t cycle
         dirty_ = true;
         ++generation_;
     }
+}
+
+AppletiniTextOverlay::Frame AppletiniTextOverlay::frame(bool shr, uint64_t cycle, uint64_t milliseconds) {
+    advance(cycle);
+    set_canvas(shr);
     const bool blink = ((milliseconds / 500) & 1) == 0;
     if (visible_ && (dirty_ || blink != blink_on_)) {
         rasterize(blink);

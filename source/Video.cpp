@@ -245,10 +245,11 @@ BYTE Video::VideoSetMode(WORD pc, WORD address, BYTE write, BYTE d, ULONG uExecu
 		delay = true;
 
 	uint32_t ntscVideoMode = g_uVideoMode;
-	if ((!IS_APPLE2) && (GetCardMgr().QueryAux() == CT_Empty || GetCardMgr().QueryAux() == CT_80Col))	// aux empty or 80col (GH#1341)
+	const SS_CARDTYPE auxType = MemGetEffectiveAuxType();
+	if ((!IS_APPLE2) && (auxType == CT_Empty || auxType == CT_80Col))	// aux empty or 80col (GH#1341)
 	{
 		g_uVideoMode &= ~VF_DHIRES;
-		if (GetCardMgr().QueryAux() == CT_Empty)
+		if (auxType == CT_Empty)
 		{
 			if ((g_uVideoMode & VF_80COL) == 0)
 				g_uVideoMode &= ~VF_80COL_AUX_EMPTY;

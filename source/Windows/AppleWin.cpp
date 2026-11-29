@@ -54,6 +54,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "Windows/DXSoundBuffer.h"
 #include "RGBMonitor.h"
 #include "NTSC.h"
+#include "AppletiniDisplay.h"
 
 #include "Configuration/About.h"
 #include "Configuration/PropertySheet.h"
@@ -250,6 +251,8 @@ static void ContinueExecution()
 		PerfMarker perfMarkerVideoRefresh(g_timeVideoRefresh);
 #endif
 		g_dwCyclesThisFrame -= dwClksPerFrame;
+		if (GetVideo().HasAppletiniVideo())
+			AppletiniVideoFrameBoundary();
 
 		if (g_bFullSpeed)
 			GetFrame().VideoRedrawScreenDuringFullSpeed(g_dwCyclesThisFrame);

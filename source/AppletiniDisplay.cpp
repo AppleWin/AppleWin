@@ -195,6 +195,7 @@ BYTE AppletiniTextColor()
 
 BYTE __stdcall AppletiniDevSel(WORD /*pc*/, WORD address, BYTE write, BYTE value, ULONG cycles)
 {
+	CpuAccessAppletiniBus();
 	CpuCalcCycles(cycles);
 	overlay.set_canvas(isShr());
 	if (write)
@@ -203,6 +204,12 @@ BYTE __stdcall AppletiniDevSel(WORD /*pc*/, WORD address, BYTE write, BYTE value
 		value = overlay.read(address & 15, g_nCumulativeCycles);
 	updateCapture();
 	return value;
+}
+
+void AppletiniVideoFrameBoundary()
+{
+	overlay.frame_boundary();
+	updateCapture();
 }
 
 AppletiniFrame AppletiniDisplayFrame()

@@ -17,6 +17,15 @@ t1hi = $c415
 next:
         lda switches,y
         sta $c074
+        ; A Phasor access starts the native-speed timing window. The same
+        ; two reads and NOPs are used by cycle-counted sound-card detectors.
+        bit t1lo
+        sec
+        lda t1lo
+        nop
+        nop
+        sbc t1lo
+        sta result+40,y
         jsr start_timer
         ldx #20
 outer: lda #0

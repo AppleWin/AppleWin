@@ -225,6 +225,28 @@ arm_hold:
         eor #$a5
         sta $03f4
 }
+!if variant=11 {
+        ; Ultim8 gives each LINTXT command 65,536 status reads to complete.
+        ; Repeat across guest frame boundaries while AppleWin skips host frames.
+        lda #12
+        sta frames_left
+next_off:
+        stz $c0f3
+        ldx #0
+        ldy #0
+poll_off:
+        lda $c0f4
+        and #$10
+        beq frame_done
+        dex
+        bne poll_off
+        dey
+        bne poll_off
+        bra bad
+frame_done:
+        dec frames_left
+        bne next_off
+}
         lda #'P'
         bra mark
 bad:    lda #'!'
@@ -263,5 +285,8 @@ signature:
 a2li: !byte $c1,$b2,$cc,$e9
 ident: !text "LINTXT"
 overlay_config: !byte $00,$18,$07,1,1,0,0,0,0,$22
+!if variant=11 {
+frames_left: !byte 0
+}
 result: !text "PASS"
 }

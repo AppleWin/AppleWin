@@ -7,7 +7,6 @@ when testing an HDV built with a different layout.
 """
 import argparse
 from array import array
-import ctypes
 import hashlib
 import re
 import shutil
@@ -18,7 +17,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-from slot7_boot import close_emulator, frame_window, start_emulator
+from slot7_boot import close_emulator, frame_window, message, snapshot_main_memory, start_emulator
 
 IMAGE_HASH = "b5568227b1b0f37efb7b46e143d20b3350970ba17c763a408fe79f40455996c1"
 ADDRESSES = {
@@ -38,27 +37,8 @@ def symbols(image, directory):
     return {name: int(values[name], 16) for name in ADDRESSES}
 
 
-def message(window, code, value=0):
-    result = ctypes.c_size_t()
-    if not ctypes.windll.user32.SendMessageTimeoutW(window, code, value, 0, 0x0002,
-                                                     20000, ctypes.byref(result)):
-        raise RuntimeError("AppleWin did not handle the test window message")
-
-
 def guest_state(window, folder, addresses):
-    message(window, 0x402)  # WM_USER_SAVESTATE
-    mem = bytearray()
-    with (folder / "DOOM.aws.yaml").open() as stream:
-        for line in stream:
-            if line.strip() == "Main Memory:":
-                break
-        for line in stream:
-            match = re.fullmatch(r"\s*([0-9a-fA-F]{4}): ([0-9a-fA-F]+)\s*", line)
-            if match is None or int(match[1], 16) != len(mem):
-                break
-            mem.extend(bytes.fromhex(match[2]))
-    if len(mem) < 65536:
-        raise ValueError("Incomplete AppleWin main memory snapshot")
+    mem = snapshot_main_memory(window, folder / "DOOM.aws.yaml")
     return {name: int.from_bytes(mem[addr:addr + (4 if name in ("G_GAMETIC", "VIEWX", "VIEWY") else 1)], "little")
             for name, addr in addresses.items()}
 

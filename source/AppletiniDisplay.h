@@ -11,6 +11,7 @@ struct AppletiniFrame
 };
 
 void AppletiniResetDisplay();
+void AppletiniVideoFrameBoundary();
 BYTE AppletiniReadVideoRegister(WORD address);
 void AppletiniWriteVideoRegister(WORD address, BYTE value);
 void AppletiniVideo7Switch(WORD address, bool mixed, bool col80);

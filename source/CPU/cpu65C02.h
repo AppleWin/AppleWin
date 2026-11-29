@@ -378,7 +378,7 @@ static uint32_t Cpu65C02(uint32_t uTotalCycles, const bool bVideoUpdate)
 			}
 		}
 
-		if (busStep)
+		if (busStep || g_appletiniSlotSlowCycles)
 			uExecutedCycles = uPreviousCycles + AppletiniBusCycles(uExecutedCycles - uPreviousCycles, busStep);
 		const ULONG busCycles = uExecutedCycles - uPreviousCycles;
 		if (busCycles)

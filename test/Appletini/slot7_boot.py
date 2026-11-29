@@ -87,6 +87,30 @@ def frame_window(pid):
     return result[0] if result else None
 
 
+def message(window, code, value=0):
+    result = ctypes.c_size_t()
+    if not ctypes.windll.user32.SendMessageTimeoutW(window, code, value, 0, 0x0002,
+                                                     20000, ctypes.byref(result)):
+        raise RuntimeError("AppleWin did not handle the test window message")
+
+
+def snapshot_main_memory(window, path):
+    message(window, 0x402)  # WM_USER_SAVESTATE
+    mem = bytearray()
+    with path.open() as stream:
+        for line in stream:
+            if line.strip() == "Main Memory:":
+                break
+        for line in stream:
+            match = re.fullmatch(r"\s*([0-9a-fA-F]{4}): ([0-9a-fA-F]+)\s*", line)
+            if match is None or int(match[1], 16) != len(mem):
+                break
+            mem.extend(bytes.fromhex(match[2]))
+    if len(mem) < 65536:
+        raise ValueError("Incomplete AppleWin main memory snapshot")
+    return mem
+
+
 def close_emulator(process):
     window = frame_window(process.pid)
     if window:

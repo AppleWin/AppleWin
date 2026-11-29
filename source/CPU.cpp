@@ -446,10 +446,17 @@ static __forceinline bool NMI(ULONG& uExecutedCycles, bool& flagc, bool& flagn, 
 static UINT g_appletiniTargetHz = 0;
 static uint32_t g_appletiniBusStep = 0; // 32-bit fraction; zero means one whole cycle
 static uint32_t g_appletiniBusFraction = 0;
+// Appletini firmware enables this native-speed window for a Mockingboard or
+// Phasor slot. Each completed slot access restarts the window.
+static constexpr UINT kAppletiniSoundSlotCycles = 512;
+static UINT g_appletiniSlotSlowCycles = 0;
+static bool g_appletiniSoundSlotAccess = false;
+static UINT g_appletiniBusAccesses = 0;
 static double g_appletiniBaseHz = 0;
 static double g_appletiniAdaptiveHz = 33333333.0;
 static double g_appletiniSampleSeconds = 0;
 static uint32_t g_appletiniSampleCycles = 0;
+static uint32_t g_appletiniSampleNativeCycles = 0;
 
 static void UpdateAppletiniBusStep()
 {
@@ -464,7 +471,27 @@ void CpuSetAppletiniClock(UINT targetHz)
 	g_appletiniBaseHz = Get6502BaseClock();
 	g_appletiniSampleSeconds = 0;
 	g_appletiniSampleCycles = 0;
+	g_appletiniSampleNativeCycles = 0;
 	UpdateAppletiniBusStep();
+}
+
+void CpuAccessAppletiniSoundSlot()
+{
+	if (g_appletiniBusStep && GetActiveCpu() != CPU_Z80)
+		g_appletiniSoundSlotAccess = true;
+}
+
+// The slot 7 device-select registers use the motherboard bus, even when
+// SmartPort ROM and FIFO transfers are served locally by the accelerator.
+void CpuAccessAppletiniBus()
+{
+	if (g_appletiniBusStep && GetActiveCpu() != CPU_Z80)
+		++g_appletiniBusAccesses;
+}
+
+static uint64_t AppletiniElapsedPhase(UINT cpuCycles, UINT nativeCycles, uint32_t step)
+{
+	return g_appletiniBusFraction + (uint64_t(nativeCycles) << 32) + uint64_t(cpuCycles - nativeCycles) * step;
 }
 
 // Time of a VIA register access within the current instruction. This is a
@@ -473,12 +500,23 @@ UINT CpuGetPeripheralCycleOffset(UINT cpuCycles)
 {
 	if (!g_appletiniBusStep || GetActiveCpu() == CPU_Z80)
 		return cpuCycles;
-	return static_cast<UINT>((g_appletiniBusFraction + uint64_t(cpuCycles) * g_appletiniBusStep) >> 32);
+	const UINT nativeCycles = (std::min)(cpuCycles, g_appletiniSlotSlowCycles);
+	return static_cast<UINT>(AppletiniElapsedPhase(cpuCycles, nativeCycles, g_appletiniBusStep) >> 32);
 }
 
 static __forceinline ULONG AppletiniBusCycles(ULONG cpuCycles, uint32_t step)
 {
-	const uint64_t elapsed = g_appletiniBusFraction + uint64_t(cpuCycles) * step;
+	const UINT slowCycles = (std::min)(UINT(cpuCycles), g_appletiniSlotSlowCycles);
+	const UINT nativeCycles = (std::min)(UINT(cpuCycles), slowCycles + g_appletiniBusAccesses);
+	g_appletiniBusAccesses = 0;
+	g_appletiniSlotSlowCycles = g_appletiniSoundSlotAccess
+		? kAppletiniSoundSlotCycles : g_appletiniSlotSlowCycles - slowCycles;
+	g_appletiniSoundSlotAccess = false;
+	if (nativeCycles && g_appletiniTargetHz == UINT_MAX)
+		g_appletiniSampleNativeCycles += nativeCycles;
+	if (!step)
+		return cpuCycles;
+	const uint64_t elapsed = AppletiniElapsedPhase(cpuCycles, nativeCycles, step);
 	g_appletiniBusFraction = static_cast<uint32_t>(elapsed);
 	return static_cast<ULONG>(elapsed >> 32);
 }
@@ -491,11 +529,18 @@ static void CalibrateAppletiniClock(uint32_t busCycles, double seconds)
 	g_appletiniSampleCycles += busCycles;
 	if (g_appletiniSampleCycles < g_appletiniBaseHz / 10 || g_appletiniSampleSeconds <= 0)
 		return;
-	const double busSeconds = g_appletiniSampleCycles / g_appletiniBaseHz;
-	const double ratio = (std::max)(0.5, (std::min)(2.0, 0.80 * busSeconds / g_appletiniSampleSeconds));
+	// Time spent running at the sound-slot rate represents one CPU cycle
+	// per bus cycle. Treating it as accelerated work inflates the target
+	// clock during playback and stalls the host when playback stops.
+	const UINT nativeCycles = (std::min)(g_appletiniSampleCycles, g_appletiniSampleNativeCycles);
+	const double fastBusCycles = g_appletiniSampleCycles - nativeCycles;
+	const double cpuCycles = nativeCycles + fastBusCycles * (g_appletiniAdaptiveHz / g_appletiniBaseHz);
+	const double cpuHz = cpuCycles / g_appletiniSampleSeconds;
+	const double ratio = (std::max)(0.5, (std::min)(2.0, 0.80 * cpuHz / g_appletiniAdaptiveHz));
 	g_appletiniAdaptiveHz = (std::max)(g_appletiniBaseHz, (std::min)(double(UINT_MAX - 1),
 		g_appletiniAdaptiveHz * ratio));
 	g_appletiniSampleCycles = 0;
+	g_appletiniSampleNativeCycles = 0;
 	g_appletiniSampleSeconds = 0;
 	UpdateAppletiniBusStep();
 }
@@ -800,6 +845,7 @@ uint32_t CpuExecute(const uint32_t uCycles, const bool bVideoUpdate)
 	const bool calibrate = g_appletiniTargetHz == UINT_MAX && uCycles && g_nAppMode == MODE_RUNNING;
 	using Clock = std::chrono::steady_clock;
 	const auto start = calibrate ? Clock::now() : Clock::time_point{};
+	g_appletiniBusAccesses = 0;	// Discard accesses made by the debugger between CPU slices.
 	const uint32_t uExecutedCycles = InternalCpuExecute(uCycles, bVideoUpdate);
 	if (calibrate && g_appletiniTargetHz == UINT_MAX)
 		CalibrateAppletiniClock(uExecutedCycles, std::chrono::duration<double>(Clock::now() - start).count());
@@ -864,6 +910,8 @@ void CpuDestroy()
 
 void CpuReset()
 {
+	g_appletiniSlotSlowCycles = 0;
+	g_appletiniSoundSlotAccess = false;
 	_ASSERT(mem != NULL);
 
 	// 7 cycles
@@ -1015,6 +1063,11 @@ void CpuSaveSnapshot(YamlSaveHelper& yamlSaveHelper)
 		YamlSaveHelper::Label clock(yamlSaveHelper, "Appletini Clock:\n");
 		yamlSaveHelper.SaveUint("Bus Phase", g_appletiniBusFraction);
 		yamlSaveHelper.SaveUint("Adaptive Hz", static_cast<UINT>(g_appletiniAdaptiveHz));
+		if (g_appletiniSlotSlowCycles)
+		{
+			YamlSaveHelper::Label window(yamlSaveHelper, "Sound Slot Slowdown:\n");
+			yamlSaveHelper.SaveUint("Cycles Remaining", g_appletiniSlotSlowCycles);
+		}
 	}
 }
 
@@ -1045,10 +1098,17 @@ void CpuLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
 		g_irqDefer1Opcode = yamlLoadHelper.LoadBool(SS_YAML_KEY_IRQ_DEFER_1_OPCODE);
 
 	g_appletiniBusFraction = 0;
+	g_appletiniSlotSlowCycles = 0;
+	g_appletiniSoundSlotAccess = false;
 	g_appletiniAdaptiveHz = 33333333.0;
 	if (yamlLoadHelper.GetSubMap("Appletini Clock"))
 	{
 		g_appletiniBusFraction = yamlLoadHelper.LoadUint("Bus Phase");
+		if (yamlLoadHelper.GetSubMap("Sound Slot Slowdown"))
+		{
+			g_appletiniSlotSlowCycles = (std::min)(kAppletiniSoundSlotCycles, yamlLoadHelper.LoadUint("Cycles Remaining"));
+			yamlLoadHelper.PopMap();
+		}
 		g_appletiniAdaptiveHz = (std::max)(Get6502BaseClock(), double(yamlLoadHelper.LoadUint("Adaptive Hz")));
 		yamlLoadHelper.PopMap();
 	}

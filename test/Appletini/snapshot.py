@@ -61,7 +61,8 @@ def save_state(process):
     user32.SendMessageW(handles[0], 0x0402, 0, 0)  # WM_USER_SAVESTATE
 
 
-def check_state(executable, directory, implicit):
+def check_state(executable, directory, aux_args):
+    implicit = "-r" not in aux_args
     # Switch between a 2-bank auxiliary card and Appletini's own 128 banks
     # across load. The .SYSTEM verifies data in both the active and base banks.
     bank = 126 if implicit else 1
@@ -76,7 +77,7 @@ def check_state(executable, directory, implicit):
         f"Last Harddisk Image 2={missing}\n")
     # Unit 1 is the ProDOS HDV, unit 2 remains reserved, and RAM32 gets unit 3.
     process = launch(executable, directory,
-                     ["-s7", "appletini", "-s7h1", image, *([] if implicit else ["-r", "2"])])
+                     ["-s7", "appletini", "-s7h1", image, *aux_args])
     try:
         wait_for_marker(process, image, marker, b"SAVE")
         # The guest waits for 160 vertical blanks after sending the prefix
@@ -85,6 +86,8 @@ def check_state(executable, directory, implicit):
         save_state(process)
         state, = directory.glob("*.aws.yaml")
         saved = state.read_text()
+        if aux_args == ["-aux", "empty"] and "Configured Auxiliary Card: Empty" not in saved:
+            raise RuntimeError("The integrated snapshot lost the empty auxiliary slot")
         for pattern in ("Card: Appletini ONE", "CPU Clock Hz: 33333333",
                         "Speed Control: 0x03", "Preflight Family: 1", "RAM32 Enabled: true",
                         "RAM32 Unit: 2", "Unavailable Unit 2:", f"Num Aux Banks: 0x{(128 if implicit else 2):03X}",
@@ -98,6 +101,10 @@ def check_state(executable, directory, implicit):
     process = launch(executable, directory, [*override, "-load-state", state])
     try:
         wait_for_marker(process, image, marker, b"PASS")
+        if aux_args == ["-aux", "empty"]:
+            save_state(process)
+            if "Configured Auxiliary Card: Empty" not in state.read_text():
+                raise RuntimeError("Loading the snapshot changed the configured auxiliary card")
     finally:
         close_emulator(process)
     with image.open("rb") as stream:
@@ -112,11 +119,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("executable", type=Path)
     args = parser.parse_args()
-    for implicit in (True, False):
+    for aux_args in ([], ["-aux", "empty"], ["-r", "2"]):
         with tempfile.TemporaryDirectory(prefix="applewin-appletini-state-") as tmp:
-            check_state(args.executable.resolve(), Path(tmp), implicit)
+            check_state(args.executable.resolve(), Path(tmp), aux_args)
     print("PASS: restored Appletini partial block write, reserved unit, RAM32, "
-          "clock latch, and auxiliary RAM in both configurations.")
+          "clock latch, and auxiliary RAM in all three auxiliary configurations.")
 
 
 if __name__ == "__main__":

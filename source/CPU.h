@@ -45,6 +45,8 @@ void	CpuNmiDeassert(eIRQSRC Device);
 void    CpuReset();
 // 0 selects the native bus rate; UINT_MAX selects host-calibrated acceleration.
 void CpuSetAppletiniClock(UINT targetHz);
+void CpuAccessAppletiniSoundSlot();
+void CpuAccessAppletiniBus();
 UINT CpuGetPeripheralCycleOffset(UINT cpuCycles);
 void    CpuSaveSnapshot(class YamlSaveHelper& yamlSaveHelper);
 void    CpuLoadSnapshot(class YamlLoadHelper& yamlLoadHelper, UINT version);

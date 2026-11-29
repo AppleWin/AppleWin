@@ -104,6 +104,15 @@ verify:
         lda $04fe
         cmp #$63
         bne badbank
+        ; Reselect the high bank after loading: restoring only the active
+        ; pointer while resetting the bank count would leave bank 0 selected.
+        lda #aux_test_bank
+        sta $c073
+        lda $04fe
+        cmp #$eb
+        bne badbank
+        lda #0
+        sta $c073
         bit $c054
         sta $c000
         jsr check_missing

@@ -100,10 +100,16 @@ def main():
     parser.add_argument("executable", type=Path)
     parser.add_argument("variants", nargs="*", type=int)
     args = parser.parse_args()
-    for variant in args.variants or range(1, 11):
+    for variant in args.variants or range(1, 12):
         with tempfile.TemporaryDirectory(prefix="applewin-extended-") as tmp:
             folder = Path(tmp)
             image, marker, _ = make_guest_disk(folder, HERE / "slot7_extended_video.a", [f"-Dvariant={variant}"])
+            if variant == 11:
+                config = ("Emulation Speed=40\nVideo Refresh Rate=1\n"
+                          "[Configuration\\Slot 7]\nCard type=26\nAppletini Clock Hz=4294967295\n")
+                run_guest(args.executable.resolve(), image, marker, config=config)
+                print("PASS: Unlimited LINTXT register polling kept pace with emulated PAL frames")
+                continue
             saved = []
             def check(process):
                 if variant == 10:

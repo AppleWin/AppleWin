@@ -34,13 +34,19 @@ def measure(exe, hz, ignore, pal=False):
         with disk.open("rb") as stream:
             stream.seek(block * 512 + 4)
             result = list(struct.iter_unpack("<HH", stream.read(7 * 4)))
+            stream.seek(block * 512 + 40)
+            intervals = stream.read(7 * 4)[::4]
+            if intervals != bytes([8]) * 7:
+                raise AssertionError(f"Phasor timer detection interval in bus clocks: {list(intervals)}")
     native = 20 * 256 * 9  # DEC absolute + taken BNE
     bus_hz = 1015625 if pal else 1020484
     frame_clocks = 65 * (312 if pal else 262)
     modes = [True, False, True, False, True, False, False]
     for mode, (cpu_loop, vbl) in zip(modes, result):
         fast = hz != 0 and (ignore or mode)
-        expected = native * bus_hz / hz if fast else native
+        # The timer start is a sound-slot write. Its first 512 cycles run
+        # at native speed before the accelerator resumes for the CPU loop.
+        expected = 512 + (native - 512) * bus_hz / hz if fast else native
         # Includes the loop prologue, tail and reads of VIA registers.
         if fast and hz == 0xffffffff:
             # Turbo adapts to host throughput, with the base CPU rate as its floor.

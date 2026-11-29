@@ -401,12 +401,17 @@ void CreateLanguageCard()
 	}
 }
 
+SS_CARDTYPE MemGetEffectiveAuxType()
+{
+	return g_appletiniRamWorks ? CT_RamWorksIII : GetCardMgr().QueryAux();
+}
+
 SS_CARDTYPE GetCurrentExpansionMemType()
 {
 	if (IsApple2PlusOrClone(GetApple2Type()))
 		return GetCardMgr().QuerySlot(SLOT0);
 	else
-		return GetCardMgr().QueryAux();
+		return MemGetEffectiveAuxType();
 }
 
 //
@@ -1358,7 +1363,7 @@ static void UpdatePaging(const UPDATEPAGING updateType)
 		// Importantly from:
 		// . MemReset() -> ResetPaging(true)
 		// . MemInitializeFromSnapshot() -> MemUpdatePaging(PagingFullInitialize);
-		g_isMemCacheValid = !(IsAppleIIe(GetApple2Type()) && (GetCardMgr().QueryAux() == CT_Empty || GetCardMgr().QueryAux() == CT_80Col));
+		g_isMemCacheValid = !IsIIeWithoutAuxMem();
 		if (g_forceAltCpuEmulation)
 			g_isMemCacheValid = false;
 	}
@@ -1509,7 +1514,7 @@ static void UpdatePagingForAltRW()
 {
 	UINT page;
 
-	const BYTE memType = (GetCardMgr().QueryAux() == CT_Empty) ? MEM_FloatingBus : MEM_Normal;
+	const BYTE memType = (MemGetEffectiveAuxType() == CT_Empty) ? MEM_FloatingBus : MEM_Normal;
 
 	for (page = 0x00; page < 0x02; page++)
 		memreadPageType[page] = SW_ALTZP ? memType : MEM_Normal;
@@ -1569,7 +1574,7 @@ static void UpdatePagingForAltRW()
 
 	//
 
-	if (GetCardMgr().QueryAux() == CT_80Col)
+	if (MemGetEffectiveAuxType() == CT_80Col)
 	{
 		// Map all aux read/writes into the 1K memory
 
@@ -2063,8 +2068,9 @@ void MemInitialize()
 	RWpages[0] = memaux;
 
 #ifdef RAMWORKS
+	const SS_CARDTYPE auxType = GetCardMgr().QueryAux();
 	g_appletiniRamWorks = IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini &&
-		GetCardMgr().QueryAux() == CT_Extended80Col &&
+		(auxType == CT_Empty || auxType == CT_Extended80Col) &&
 		static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).IsRamWorksEnabled();
 	if (g_appletiniRamWorks)
 		g_uMaxExBanks = 128;
@@ -2619,7 +2625,7 @@ BYTE __stdcall MemSetPaging(WORD programcounter, WORD address, BYTE write, BYTE 
 #endif
 		}
 
-		if (GetCardMgr().GetVidHDCard() && GetCardMgr().QueryAux() == CT_80Col)
+		if (GetCardMgr().GetVidHDCard() && MemGetEffectiveAuxType() == CT_80Col)
 		{
 			// NB. if aux slot is empty, then writes already occur to memaux
 			memVidHD = MemIsWriteAux(g_memmode) ? memaux : NULL;
@@ -2709,7 +2715,7 @@ bool MemIsWriteAux(uint32_t memMode)
 bool IsIIeWithoutAuxMem()
 {
 	return IsAppleIIe(GetApple2Type()) &&
-		(GetCardMgr().QueryAux() == CT_Empty || GetCardMgr().QueryAux() == CT_80Col);
+		(MemGetEffectiveAuxType() == CT_Empty || MemGetEffectiveAuxType() == CT_80Col);
 }
 
 //===========================================================================
@@ -3039,7 +3045,7 @@ void MemSaveSnapshotAux(YamlSaveHelper& yamlSaveHelper)
 	{
 		YamlSaveHelper::Label unitState(yamlSaveHelper, "%s:\n", SS_YAML_KEY_STATE);
 
-		const SS_CARDTYPE cardType = GetCardMgr().QueryAux();
+		const SS_CARDTYPE cardType = MemGetEffectiveAuxType();
 		std::string card =	g_appletiniRamWorks ? kAppletiniRamWorksName :
 							cardType == CT_Empty ? Card::GetCardNameEmpty() :
 							cardType == CT_80Col ? MemGetSnapshotCardName80Col() :
@@ -3067,6 +3073,10 @@ void MemSaveSnapshotAux(YamlSaveHelper& yamlSaveHelper)
 		else if (cardType == CT_Extended80Col || cardType == CT_RamWorksIII)
 		{
 			YamlSaveHelper::Label cardState(yamlSaveHelper, "%s:\n", SS_YAML_KEY_STATE);
+
+			if (g_appletiniRamWorks)
+				yamlSaveHelper.SaveString("Configured Auxiliary Card", GetCardMgr().QueryAux() == CT_Empty
+					? Card::GetCardNameEmpty() : MemGetSnapshotCardNameExtended80Col());
 
 			yamlSaveHelper.Save("%s: 0x%03X  # [0,1..100] 0=no aux mem, 1=128K system, etc\n", SS_YAML_KEY_NUMAUXBANKS, g_uMaxExBanks);
 			yamlSaveHelper.Save("%s: 0x%02X # [  0..FF] 0=memaux\n", SS_YAML_KEY_ACTIVEAUXBANK, g_uActiveBank);
@@ -3162,7 +3172,21 @@ static SS_CARDTYPE MemLoadSnapshotAuxCommon(YamlLoadHelper& yamlLoadHelper, cons
 		}
 	}
 
-	GetCardMgr().InsertAux(cardType);
+	SS_CARDTYPE configuredCard = cardType;
+	if (g_appletiniRamWorks)
+	{
+		// Earlier integrated snapshots always used an extended 80-column card.
+		bool found = false;
+		const std::string name = yamlLoadHelper.LoadString_NoThrow("Configured Auxiliary Card", found);
+		if (found && name == Card::GetCardNameEmpty())
+			configuredCard = CT_Empty;
+		else if (found && name != MemGetSnapshotCardNameExtended80Col())
+			throw std::runtime_error("Invalid auxiliary card for Appletini RamWorks");
+	}
+	GetCardMgr().InsertAux(configuredCard);
+	// InsertAux records the physical card size. Appletini supplies the active banks.
+	if (g_appletiniRamWorks)
+		g_uMaxExBanks = numAuxBanks;
 
 	memaux = RWpages[g_uActiveBank];
 	// NB. MemUpdatePaging(PagingFullInitialize) called at end of Snapshot_LoadState_v2()
