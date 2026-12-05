@@ -379,7 +379,8 @@ bool CardManager::IsSingleInstanceCard(SS_CARDTYPE card)
 	CT_SNESMAX,
 	CT_Uthernet,
 	CT_Uthernet2,
-	CT_VidHD
+	CT_VidHD,
+	CT_Appletini,		// slot 7 only
 	};
 
 	for (int i = 0; i < std::size(uniqueCards); i++)
@@ -432,6 +433,7 @@ void CardManager::GetCardChoicesForSlot(const UINT slot, const SS_CARDTYPE currC
 	//	CT_RamWorksIII,
 	//	CT_LanguageCardIIe,
 	//	CT_BreakpointCard,
+	CT_Appletini,		// slot 7 only
 	};
 
 	choicesList.clear();
@@ -467,13 +469,14 @@ void CardManager::GetCardChoicesForSlot(const UINT slot, const SS_CARDTYPE currC
 			if (thisCard == CT_Uthernet2 && haveCard[CT_Uthernet] != kInvalidSlot && haveCard[CT_Uthernet] != slot)
 				continue;	// Already have a Uthernet card selected in another slot, so prevent Uthernet2
 
+			if (thisCard == CT_Appletini && slot != 7)
+				continue;
+
 			if (IsSingleInstanceCard(thisCard) && haveCard[thisCard] != kInvalidSlot && haveCard[thisCard] != slot)
 				continue;
 
 			choicesList.push_back(thisCard);
 		}
-		if (slot == SLOT7)
-			choicesList.push_back(CT_Appletini);
 
 		// Scan for any advanced/debug cards that aren't in cardsInSlots1to7[]
 		// . eg. advanced cards added from the cmd line
