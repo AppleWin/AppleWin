@@ -172,7 +172,7 @@ void Snapshot_GetDefaultFilenameAndPath(std::string& defaultFilename, std::strin
 
 	for (int i = NUM_SLOTS - 1; i >= SLOT0; i--)	// scan slots backwards: 7->0
 	{
-		if (GetCardMgr().QuerySlot(i) == CT_GenericHDD)
+		if (HarddiskInterfaceCard::SupportsDiskImages(GetCardMgr().QuerySlot(i)))
 		{
 			dynamic_cast<HarddiskInterfaceCard&>(GetCardMgr().GetRef(i)).GetFilenameAndPathForSaveState(defaultFilename, defaultPath);
 			if (!defaultFilename.empty())

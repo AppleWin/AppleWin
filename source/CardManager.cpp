@@ -36,6 +36,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "Disk.h"
 #include "FourPlay.h"
 #include "Harddisk.h"
+#include "Appletini.h"
 #include "Mockingboard.h"
 #include "MouseInterface.h"
 #include "ParallelPrinter.h"
@@ -75,6 +76,9 @@ void CardManager::InsertInternal(UINT slot, SS_CARDTYPE type)
 		_ASSERT(m_pParallelPrinterCard == NULL);
 		if (m_pParallelPrinterCard) break;	// Only support one Printer card
 		m_slot[slot] = m_pParallelPrinterCard = new ParallelPrinterCard(slot);
+		break;
+	case CT_Appletini:
+		m_slot[slot] = new AppletiniCard(slot);
 		break;
 	case CT_GenericHDD:
 		m_slot[slot] = new HarddiskInterfaceCard(slot);
@@ -452,7 +456,7 @@ void CardManager::GetCardChoicesForSlot(const UINT slot, const SS_CARDTYPE currC
 				haveCard[currConfig[i]] = i;
 		}
 
-		choicesList.reserve(std::size(cardsInSlots1to7));
+		choicesList.reserve(std::size(cardsInSlots1to7) + 1);
 		for (UINT i = 0; i < std::size(cardsInSlots1to7); i++)
 		{
 			const SS_CARDTYPE thisCard = cardsInSlots1to7[i];
@@ -468,6 +472,8 @@ void CardManager::GetCardChoicesForSlot(const UINT slot, const SS_CARDTYPE currC
 
 			choicesList.push_back(thisCard);
 		}
+		if (slot == SLOT7)
+			choicesList.push_back(CT_Appletini);
 
 		// Scan for any advanced/debug cards that aren't in cardsInSlots1to7[]
 		// . eg. advanced cards added from the cmd line

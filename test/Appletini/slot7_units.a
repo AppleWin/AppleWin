@@ -1,0 +1,99 @@
+; Native 6502 calls to the slot 7 ROM. Only units 1 and 8 are mounted.
+* = $2000
+buf = $3000
+        lda #1
+        sta stage
+        jsr status
+        bcs fail
+        lda buf                  ; Controller STATUS counts present devices.
+        cmp #2
+        bne fail
+        inc stage
+        lda #2
+        sta unit
+hole:   jsr status
+        bcc fail
+        cmp #$28                 ; NODEV for each of units 2..7
+        bne fail
+        inc unit
+        lda unit
+        cmp #8
+        bne hole
+        inc stage
+        jsr status               ; Unit 8 summary
+        bcs fail
+        lda buf
+        cmp #($f8 + 4 * locked)
+        bne fail
+        lda buf+1
+        cmp #<blocks
+        bne fail
+        lda buf+2
+        cmp #>blocks
+        bne fail
+        lda buf+3
+        bne fail
+
+        jmp read_block
+fail:   sta buf+2
+        lda stage
+        sta buf+1
+        lda #'!'
+        sta buf
+        jmp finish
+
+read_block:
+        inc stage
+        jsr $c70d                ; SmartPort READBLOCK
+        !byte 1
+        !word block_params
+        bcs fail
+        ldx #0
+verify: txa
+        eor #$3c
+        cmp buf,x
+        bne fail
+        eor #$ff
+        cmp buf+$100,x
+        bne fail
+        inx
+        bne verify
+        inc stage
+        inc buf
+        dec buf+$1ff
+        jsr $c70d                ; SmartPort WRITEBLOCK
+        !byte 2
+        !word block_params
+!if locked {
+        bcc fail
+        cmp #$2b
+        bne fail
+} else {
+        bcs fail
+}
+        ldx #3
+ok:     lda passed,x
+        sta buf,x
+        dex
+        bpl ok
+        jmp finish
+finish: jsr $bf00
+        !byte $81                ; Report through the boot drive, unit 1.
+        !word marker_params
+halt:   jmp halt
+
+status: jsr $c70d
+        !byte 0
+        !word status_params
+        rts
+stage:  !byte 0
+passed: !text "PASS"
+status_params: !byte 3
+unit:   !byte 0
+        !word buf
+        !byte 0,0,0,0,0
+block_params: !byte 3,8
+        !word buf,blocks-1
+        !byte 0,0,0
+marker_params: !byte 3,$70
+        !word buf,marker_block

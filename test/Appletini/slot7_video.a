@@ -1,0 +1,52 @@
+; Set distinct SHR pixels, scanline control and palettes in two RamWorks banks.
+; A correct display keeps scanning the base bank after RAMRD/RAMWRT select bank 7.
+!cpu 65c02
+* = $2000
+
+        sta $c000               ; 80STORE off
+        lda #0
+        sta $c073               ; base aux
+        sta $c005               ; RAMWRT on (code and stack remain in main)
+        ldx #0
+clear:  stz $9d00,x
+        stz $9e00,x
+        stz $9f00,x
+        inx
+        bne clear
+        lda #$12
+        sta $2000
+        lda #$00
+        sta $9e02
+        lda #$0f
+        sta $9e03               ; palette 0, index 1 = red
+        lda #$f0
+        sta $9e04               ; palette 0, index 2 = green
+        lda #7
+        sta $c073
+        lda #$33
+        sta $2000
+        lda #1
+        sta $9d00
+        lda #$0f
+        sta $9e26               ; palette 1, index 3 = blue
+        stz $9e27
+        sta $c004               ; ordinary main writes
+        lda #$c1
+        sta $c029
+        cmp $c029
+        bne fail
+        lda #'P'
+        sta result
+        jmp mark
+fail:   lda #'!'
+        sta result
+mark:   jsr $bf00
+        !byte $81
+        !word params
+        lda #7
+        sta $c073               ; also leave the wrong bank selected after ProDOS
+stop:   jmp stop
+params: !byte 3,$70
+        !word result,marker_block
+result: !text "PASS"
+        !fill 508,0
