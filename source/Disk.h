@@ -173,6 +173,7 @@ public:
 
 	float GetPhase(const int drive);
 	int GetTrack(const int drive);
+	int GetQuarterTrack(const int drive);
 	static std::string FormatIntFracString(float phase, bool hex);
 	std::string GetCurrentTrackString();
 	std::string GetCurrentPhaseString();
