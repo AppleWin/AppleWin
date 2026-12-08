@@ -115,6 +115,7 @@ int    Disk2InterfaceCard::GetCurrentTrack      () { return ImagePhaseToTrack(m_
 
 float Disk2InterfaceCard::GetPhase(const int drive) { return m_floppyDrive[drive].m_phasePrecise; }
 int   Disk2InterfaceCard::GetTrack(const int drive)  { return ImagePhaseToTrack(m_floppyDrive[drive].m_disk.m_imagehandle, m_floppyDrive[drive].m_phasePrecise, false); }
+int   Disk2InterfaceCard::GetQuarterTrack(const int drive) { return (int)(m_floppyDrive[drive].m_phasePrecise * 2 + 0.5f); }
 
 std::string Disk2InterfaceCard::FormatIntFracString(float phase, bool hex)
 {
