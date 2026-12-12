@@ -2,7 +2,7 @@
 #include "StdAfx.h"
 
 #include "Appletini.h"
-#include "AppletiniDisplay.h"
+#include "Appletini/AppletiniDisplay.h"
 #include "CPU.h"
 #include "Video.h"
 #include "Core.h"

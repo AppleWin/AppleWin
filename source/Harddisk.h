@@ -97,7 +97,6 @@ class HarddiskInterfaceCard : public Card
 {
 public:
 	HarddiskInterfaceCard(UINT slot, SS_CARDTYPE type = CT_GenericHDD);
-	static bool SupportsDiskImages(SS_CARDTYPE type) { return type == CT_GenericHDD || type == CT_Appletini; }
 	virtual ~HarddiskInterfaceCard();
 
 	virtual void Reset(const bool powerCycle);
@@ -123,6 +122,7 @@ public:
 	bool ImageSwap();
 
 	void ForbidSaveDiskImageToRegistry() { m_saveDiskImageToRegistry = false; }
+	static bool SupportsDiskImages(SS_CARDTYPE type) { return type == CT_GenericHDD || type == CT_Appletini; }
 
 	static const std::string& GetSnapshotCardNameOld();
 	static const std::string& GetSnapshotCardName();

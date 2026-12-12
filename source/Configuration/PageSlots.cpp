@@ -801,6 +801,8 @@ INT_PTR CALLBACK CPageSlots::DlgProcAppletini(HWND hWnd, UINT message, WPARAM wp
 	return FALSE;
 }
 
+//===========================================================================
+
 INT_PTR CALLBACK CPageSlots::DlgProcHarddisk(HWND hWnd, UINT message, WPARAM wparam, LPARAM lparam)
 {
 	// Switch from static func to our instance

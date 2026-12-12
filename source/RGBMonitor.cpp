@@ -3,7 +3,7 @@
 #include "StdAfx.h"
 
 #include "RGBMonitor.h"
-#include "AppletiniDisplay.h"
+#include "Appletini/AppletiniDisplay.h"
 #include "Memory.h" // MemGetMainPtr() MemGetAuxPtr()
 #include "Interface.h"
 #include "YamlHelper.h"

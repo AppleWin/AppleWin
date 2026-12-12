@@ -441,6 +441,74 @@ static __forceinline bool NMI(ULONG& uExecutedCycles, bool& flagc, bool& flagn, 
 #endif
 }
 
+static __forceinline void CheckSynchronousInterruptSources(UINT cycles, ULONG uExecutedCycles)
+{
+	g_SynchronousEventMgr.Update(cycles, uExecutedCycles);
+}
+
+static __forceinline bool IRQ(ULONG& uExecutedCycles, bool& flagc, bool& flagn, bool& flagv, bool& flagz)
+{
+	bool irqTaken = false;
+
+	if (g_bmIRQ && !(regs.ps & AF_INTERRUPT))
+	{
+		// if interrupt (eg. from 6522) occurs on opcode's last cycle, then defer IRQ by 1 opcode
+		if (g_irqOnLastOpcodeCycle && !g_irqDefer1Opcode)
+		{
+			g_irqOnLastOpcodeCycle = false;
+			g_irqDefer1Opcode = true;	// if INT occurs again on next opcode, then do NOT defer
+			return false;
+		}
+
+		g_irqDefer1Opcode = false;
+
+		// IRQ signals are deasserted when a specific r/w operation is done on device
+#ifdef _DEBUG
+		g_nCycleIrqStart = g_nCumulativeCycles + uExecutedCycles;
+#endif
+		if (GetIsMemCacheValid())
+		{
+			_PUSH(regs.pc >> 8)
+			_PUSH(regs.pc & 0xFF)
+			EF_TO_AF;
+			_PUSH(regs.ps & ~AF_BREAK)
+			regs.ps |= AF_INTERRUPT;
+			if (GetMainCpu() == CPU_65C02)	// GH#1099
+				regs.ps &= ~AF_DECIMAL;
+			regs.pc = *(WORD*)(mem + _6502_INTERRUPT_VECTOR);
+		}
+		else
+		{
+			_PUSH_ALT(regs.pc >> 8)
+			_PUSH_ALT(regs.pc & 0xFF)
+			EF_TO_AF;
+			_PUSH_ALT(regs.ps & ~AF_BREAK)
+			regs.ps |= AF_INTERRUPT;
+			if (GetMainCpu() == CPU_65C02)	// GH#1099
+				regs.ps &= ~AF_DECIMAL;
+			regs.pc = READ_WORD_ALT(_6502_INTERRUPT_VECTOR);
+		}
+		UINT uExtraCycles = 0;	// Needed for CYC(a) macro
+		CYC(7);
+#if defined(_DEBUG) && LOG_IRQ_TAKEN_AND_RTI
+		std::string irq6522;
+		GetCardMgr().GetMockingboardCardMgr().Get6522IrqDescription(irq6522);
+		const char* pSrc =	(g_bmIRQ & 1) ? irq6522.c_str() :
+							(g_bmIRQ & 2) ? "SPEECH" :
+							(g_bmIRQ & 4) ? "SSC" :
+							(g_bmIRQ & 8) ? "MOUSE" : "UNKNOWN";
+		LogOutput("IRQ (%08X) (%s)\n", (UINT)g_nCycleIrqStart, pSrc);
+#endif
+		g_interruptInLastExecutionBatch = true;
+		irqTaken = true;
+	}
+
+	g_irqOnLastOpcodeCycle = false;
+	return irqTaken;
+}
+
+//===========================================================================
+
 // CPU instructions consume fractional Apple II bus cycles under acceleration.
 // All I/O handlers, the scanner, VIA timers and audio continue to use bus cycles.
 static UINT g_appletiniTargetHz = 0;
@@ -608,72 +676,6 @@ static void CalibrateAppletiniClock(uint32_t busCycles, double seconds)
 	g_appletiniSampleNativeCycles = 0;
 	g_appletiniSampleSeconds = 0;
 	UpdateAppletiniBusStep();
-}
-
-static __forceinline void CheckSynchronousInterruptSources(UINT cycles, ULONG uExecutedCycles)
-{
-	g_SynchronousEventMgr.Update(cycles, uExecutedCycles);
-}
-
-static __forceinline bool IRQ(ULONG& uExecutedCycles, bool& flagc, bool& flagn, bool& flagv, bool& flagz)
-{
-	bool irqTaken = false;
-
-	if (g_bmIRQ && !(regs.ps & AF_INTERRUPT))
-	{
-		// if interrupt (eg. from 6522) occurs on opcode's last cycle, then defer IRQ by 1 opcode
-		if (g_irqOnLastOpcodeCycle && !g_irqDefer1Opcode)
-		{
-			g_irqOnLastOpcodeCycle = false;
-			g_irqDefer1Opcode = true;	// if INT occurs again on next opcode, then do NOT defer
-			return false;
-		}
-
-		g_irqDefer1Opcode = false;
-
-		// IRQ signals are deasserted when a specific r/w operation is done on device
-#ifdef _DEBUG
-		g_nCycleIrqStart = g_nCumulativeCycles + uExecutedCycles;
-#endif
-		if (GetIsMemCacheValid())
-		{
-			_PUSH(regs.pc >> 8)
-			_PUSH(regs.pc & 0xFF)
-			EF_TO_AF;
-			_PUSH(regs.ps & ~AF_BREAK)
-			regs.ps |= AF_INTERRUPT;
-			if (GetMainCpu() == CPU_65C02)	// GH#1099
-				regs.ps &= ~AF_DECIMAL;
-			regs.pc = *(WORD*)(mem + _6502_INTERRUPT_VECTOR);
-		}
-		else
-		{
-			_PUSH_ALT(regs.pc >> 8)
-			_PUSH_ALT(regs.pc & 0xFF)
-			EF_TO_AF;
-			_PUSH_ALT(regs.ps & ~AF_BREAK)
-			regs.ps |= AF_INTERRUPT;
-			if (GetMainCpu() == CPU_65C02)	// GH#1099
-				regs.ps &= ~AF_DECIMAL;
-			regs.pc = READ_WORD_ALT(_6502_INTERRUPT_VECTOR);
-		}
-		UINT uExtraCycles = 0;	// Needed for CYC(a) macro
-		CYC(7);
-#if defined(_DEBUG) && LOG_IRQ_TAKEN_AND_RTI
-		std::string irq6522;
-		GetCardMgr().GetMockingboardCardMgr().Get6522IrqDescription(irq6522);
-		const char* pSrc =	(g_bmIRQ & 1) ? irq6522.c_str() :
-							(g_bmIRQ & 2) ? "SPEECH" :
-							(g_bmIRQ & 4) ? "SSC" :
-							(g_bmIRQ & 8) ? "MOUSE" : "UNKNOWN";
-		LogOutput("IRQ (%08X) (%s)\n", (UINT)g_nCycleIrqStart, pSrc);
-#endif
-		g_interruptInLastExecutionBatch = true;
-		irqTaken = true;
-	}
-
-	g_irqOnLastOpcodeCycle = false;
-	return irqTaken;
 }
 
 //===========================================================================
@@ -888,6 +890,9 @@ ULONG CpuGetCyclesThisVideoFrame(const ULONG nExecutedCycles)
 
 //===========================================================================
 
+// uCycles:
+//  =0  : Do single step
+//  >0  : Do multi-opcode emulation
 uint32_t CpuExecute(const uint32_t uCycles, const bool bVideoUpdate)
 {
 #ifdef LOG_PERF_TIMINGS
@@ -902,16 +907,15 @@ uint32_t CpuExecute(const uint32_t uCycles, const bool bVideoUpdate)
 	GetCardMgr().GetMockingboardCardMgr().CheckCumulativeCycles();
 #endif
 
-	// uCycles:
-	//  =0  : Do single step
-	//  >0  : Do multi-opcode emulation
 	if (g_appletiniTargetHz && g_appletiniBaseHz != Get6502BaseClock())
 		CpuSetAppletiniClock(g_appletiniTargetHz);
 	const bool calibrate = g_appletiniTargetHz == UINT_MAX && uCycles && g_nAppMode == MODE_RUNNING;
 	using Clock = std::chrono::steady_clock;
 	const auto start = calibrate ? Clock::now() : Clock::time_point{};
 	g_appletiniBusAccesses = 0;	// Discard accesses made by the debugger between CPU slices.
+
 	const uint32_t uExecutedCycles = InternalCpuExecute(uCycles, bVideoUpdate);
+
 	if (calibrate && g_appletiniTargetHz == UINT_MAX)
 		CalibrateAppletiniClock(uExecutedCycles, std::chrono::duration<double>(Clock::now() - start).count());
 

@@ -3,7 +3,7 @@
 
 #include "CPU.h"
 #include "Harddisk.h"
-#include "AppletiniSmartPort.h"
+#include "Appletini/AppletiniSmartPort.h"
 
 struct AppletiniSettings
 {

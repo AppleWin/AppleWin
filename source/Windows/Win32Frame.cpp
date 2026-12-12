@@ -1,5 +1,4 @@
 #include "StdAfx.h"
-#include "../AppletiniDisplay.h"
 
 #include "Windows/Win32Frame.h"
 #include "Interface.h"
@@ -13,6 +12,7 @@
 #include "Tfe/PCapBackend.h"
 #include "DXSoundBuffer.h"
 #include "../resource/resource.h"
+#include "../Appletini/AppletiniDisplay.h"
 
 // Win32Frame methods are implemented in AppleWin, WinFrame and WinVideo.
 // in time they should be brought together and more freestanding functions added to Win32Frame.

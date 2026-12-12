@@ -48,9 +48,9 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "Tape.h"
 #include "RGBMonitor.h"
 #include "VidHD.h"
-#include "Appletini.h"
-#include "AppletiniDisplay.h"
 
+#include "Appletini.h"
+#include "Appletini/AppletiniDisplay.h"
 #include "z80emu.h"
 #include "Z80VICE/z80.h"
 #include "../resource/resource.h"
@@ -263,7 +263,6 @@ static CNoSlotClock* g_NoSlotClock = new CNoSlotClock;
 static UINT		g_uMaxExBanks = 1;				// user requested ram banks (default to 1 aux bank: so total = 128KB)
 static UINT		g_uActiveBank = 0;				// 0 = aux 64K for: //e extended 80 Col card, or //c -- also RamWorks III aux card
 static bool g_appletiniRamWorks = false;
-static const char kAppletiniRamWorksName[] = "Appletini ONE RamWorks";
 static LPBYTE	RWpages[kMaxExMemoryBanks];		// pointers to RW memory banks
 #endif
 
@@ -2068,10 +2067,8 @@ void MemInitialize()
 	RWpages[0] = memaux;
 
 #ifdef RAMWORKS
-	const SS_CARDTYPE auxType = GetCardMgr().QueryAux();
 	UINT appletiniBanks = 0;
-	if (IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini &&
-		(auxType == CT_Empty || auxType == CT_Extended80Col))
+	if (IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini && GetCardMgr().QueryAux() != CT_RamWorksIII)
 		appletiniBanks = static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).GetRamWorksBankCount();
 	g_appletiniRamWorks = appletiniBanks != 0;
 	if (g_appletiniRamWorks)
@@ -2829,6 +2826,8 @@ static const UINT kUNIT_CARD_VER = 4;
 
 #define SS_YAML_KEY_NUMAUXBANKS "Num Aux Banks"
 #define SS_YAML_KEY_ACTIVEAUXBANK "Active Aux Bank"
+#define SS_YAML_KEY_CONFIGURED_AUX_CARD "Configured Auxiliary Card"
+#define SS_YAML_KEY_CONFIGURED_AUX_BANKS "Configured Auxiliary Banks"
 
 const std::string& MemGetSnapshotCardName80Col()
 {
@@ -2853,6 +2852,8 @@ const std::string& MemGetSnapshotCardNameRamWorksIII()
 	static const std::string name("RamWorks III");
 	return name;
 }
+
+static const char kAppletiniRamWorksName[] = "Appletini ONE RamWorks";
 
 static const std::string& MemGetSnapshotStructName()
 {
@@ -3047,8 +3048,8 @@ void MemSaveSnapshotAux(YamlSaveHelper& yamlSaveHelper)
 	{
 		YamlSaveHelper::Label unitState(yamlSaveHelper, "%s:\n", SS_YAML_KEY_STATE);
 
-		const SS_CARDTYPE cardType = MemGetEffectiveAuxType();
-		std::string card =	g_appletiniRamWorks ? kAppletiniRamWorksName :
+		const SS_CARDTYPE cardType = MemGetEffectiveAuxType();				// Appletini appears as CT_RamWorksIII
+		std::string card =	g_appletiniRamWorks ? kAppletiniRamWorksName :	// Appletini has priority over any physical card in aux slot
 							cardType == CT_Empty ? Card::GetCardNameEmpty() :
 							cardType == CT_80Col ? MemGetSnapshotCardName80Col() :
 							cardType == CT_Extended80Col ? MemGetSnapshotCardNameExtended80Col() :
@@ -3077,8 +3078,17 @@ void MemSaveSnapshotAux(YamlSaveHelper& yamlSaveHelper)
 			YamlSaveHelper::Label cardState(yamlSaveHelper, "%s:\n", SS_YAML_KEY_STATE);
 
 			if (g_appletiniRamWorks)
-				yamlSaveHelper.SaveString("Configured Auxiliary Card", GetCardMgr().QueryAux() == CT_Empty
-					? Card::GetCardNameEmpty() : MemGetSnapshotCardNameExtended80Col());
+			{
+				yamlSaveHelper.SaveString(SS_YAML_KEY_CONFIGURED_AUX_CARD,
+					GetCardMgr().QueryAux() == CT_Empty ? Card::GetCardNameEmpty() :
+					GetCardMgr().QueryAux() == CT_80Col ? MemGetSnapshotCardName80Col() :
+					GetCardMgr().QueryAux() == CT_Extended80Col ? MemGetSnapshotCardNameExtended80Col() :
+					MemGetSnapshotCardNameRamWorksIII());
+				// Real aux RamWorksIII may have different config to Appletini's rw3
+//				yamlSaveHelper.SaveHexUint16(SS_YAML_KEY_CONFIGURED_AUX_BANKS,
+//					GetCardMgr().QueryAux() != CT_RamWorksIII ? 1 : g_uMaxExBanks);
+				// NB. memory from these aux cards isn't persisted, since only Appletini's is accessible
+			}
 
 			yamlSaveHelper.Save("%s: 0x%03X  # [0,1..100] 0=no aux mem, 1=128K system, etc\n", SS_YAML_KEY_NUMAUXBANKS, g_uMaxExBanks);
 			yamlSaveHelper.Save("%s: 0x%02X # [  0..FF] 0=memaux\n", SS_YAML_KEY_ACTIVEAUXBANK, g_uActiveBank);
@@ -3105,7 +3115,7 @@ static SS_CARDTYPE MemLoadSnapshotAuxCommon(YamlLoadHelper& yamlLoadHelper, cons
 		cardType = CT_Empty;
 	else if (card == MemGetSnapshotCardName80Col())
 		cardType = CT_80Col;
-	else if (g_appletiniRamWorks || card == MemGetSnapshotCardNameExtended80Col())
+	else if (card == MemGetSnapshotCardNameExtended80Col() || g_appletiniRamWorks)	// TODO: why pick ext80 card?
 		cardType = CT_Extended80Col;
 	else if (card == MemGetSnapshotCardNameRamWorksIII() || card == MemGetSnapshotCardNameRamWorksIIIOld())
 		cardType = CT_RamWorksIII;
@@ -3145,7 +3155,7 @@ static SS_CARDTYPE MemLoadSnapshotAuxCommon(YamlLoadHelper& yamlLoadHelper, cons
 			if (numAuxBanks != 1 || activeAuxBank != 0)
 				throw std::runtime_error(SS_YAML_KEY_UNIT ": AuxSlot: Bad aux slot card state");
 		}
-		else // cardType == CT_RamWorksIII
+		else // cardType == CT_RamWorksIII or Appletini
 		{
 			if (numAuxBanks < 2 || numAuxBanks > kMaxExMemoryBanks || (activeAuxBank + 1) > numAuxBanks)
 				throw std::runtime_error(SS_YAML_KEY_UNIT ": AuxSlot: Bad aux slot card state");
@@ -3177,16 +3187,16 @@ static SS_CARDTYPE MemLoadSnapshotAuxCommon(YamlLoadHelper& yamlLoadHelper, cons
 	SS_CARDTYPE configuredCard = cardType;
 	if (g_appletiniRamWorks)
 	{
-		// Earlier integrated snapshots always used an extended 80-column card.
+		// Older snapshots always used an extended 80-column card.
 		bool found = false;
-		const std::string name = yamlLoadHelper.LoadString_NoThrow("Configured Auxiliary Card", found);
+		const std::string name = yamlLoadHelper.LoadString_NoThrow(SS_YAML_KEY_CONFIGURED_AUX_CARD, found);
 		if (found && name == Card::GetCardNameEmpty())
 			configuredCard = CT_Empty;
 		else if (found && name != MemGetSnapshotCardNameExtended80Col())
 			throw std::runtime_error("Invalid auxiliary card for Appletini RamWorks");
 	}
 	GetCardMgr().InsertAux(configuredCard);
-	// InsertAux records the physical card size. Appletini supplies the active banks.
+	// InsertAux records the physical card size. Appletini supplies the 64KiB banks.
 	if (g_appletiniRamWorks)
 		g_uMaxExBanks = numAuxBanks;
 
