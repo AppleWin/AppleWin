@@ -54,7 +54,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "Windows/DXSoundBuffer.h"
 #include "RGBMonitor.h"
 #include "NTSC.h"
-#include "AppletiniDisplay.h"
+#include "Appletini/AppletiniDisplay.h"
 
 #include "Configuration/About.h"
 #include "Configuration/PropertySheet.h"

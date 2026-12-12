@@ -48,9 +48,9 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "Tape.h"
 #include "RGBMonitor.h"
 #include "VidHD.h"
-#include "Appletini.h"
-#include "AppletiniDisplay.h"
 
+#include "Appletini.h"
+#include "Appletini/AppletiniDisplay.h"
 #include "z80emu.h"
 #include "Z80VICE/z80.h"
 #include "../resource/resource.h"
