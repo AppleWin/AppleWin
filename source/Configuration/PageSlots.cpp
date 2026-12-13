@@ -180,6 +180,7 @@ INT_PTR CPageSlots::DlgProcInternal(HWND hWnd, UINT message, WPARAM wparam, LPAR
 					const auto previous = drives;
 					if (DialogBox(GetFrame().g_hInstance, MAKEINTRESOURCE(IDD_APPLETINI), hWnd, DlgProcAppletini) != IDOK)
 						drives = previous;
+					InitOptions(hWnd);	// Enable/disable Aux slot UI depending on ramWorksMB setting
 				}
 				else if (cardInSlot == CT_GenericHDD)
 				{
@@ -339,6 +340,12 @@ void CPageSlots::InitOptions(HWND hWnd)
 		enableOpt = CardTypeHasOptions(m_PropertySheetHelper.GetConfigNew().m_SlotAux);
 	}
 	else
+	{
+		enable = false;
+		enableOpt = false;
+	}
+
+	if (GetCardMgr().QuerySlot(SLOT7) == CT_Appletini && m_PropertySheetHelper.GetConfigNew().m_appletini.ramWorksMB != 0)
 	{
 		enable = false;
 		enableOpt = false;

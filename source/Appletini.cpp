@@ -14,7 +14,7 @@
 
 namespace
 {
-	constexpr UINT kSnapshotVersion = 4;
+	constexpr UINT kSnapshotVersion = 1;
 	constexpr UINT kHddUnitSchema = 6; // Includes both filename and absolute path.
 	constexpr UINT kRamBankSize = 64 * 1024;
 	constexpr char kRamDiskKey[] = "Appletini RAM32";
