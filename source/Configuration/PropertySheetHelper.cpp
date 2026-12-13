@@ -430,6 +430,9 @@ void CPropertySheetHelper::ApplyNewConfigFromSnapshot()
 			dynamic_cast<MockingboardCard&>(GetCardMgr().GetRef(slot)).SetSocketSSI263(1, config.m_Mockingboard[slot].ssi263B);
 			dynamic_cast<MockingboardCard&>(GetCardMgr().GetRef(slot)).SetSocketSC01(config.m_Mockingboard[slot].sc01);
 		}
+
+		if (config.m_Slot[slot] == CT_Appletini)
+			dynamic_cast<AppletiniCard&>(GetCardMgr().GetRef(slot)).ApplySettings(config.m_appletini);
 	}
 
 	SetRamWorksMemorySize(config.m_RamWorksMemorySize);

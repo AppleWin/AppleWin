@@ -260,6 +260,7 @@ LPBYTE  memVidHD = NULL;	// For Apple II/II+ writes to aux mem (on VidHD card). 
 static CNoSlotClock* g_NoSlotClock = new CNoSlotClock;
 
 #ifdef RAMWORKS
+static UINT 	g_configAuxNumberOfBanks = 1;	// Configuration of the aux slot (not affected by Appletini card)
 static UINT		g_uMaxExBanks = 1;				// user requested ram banks (default to 1 aux bank: so total = 128KB)
 static UINT		g_uActiveBank = 0;				// 0 = aux 64K for: //e extended 80 Col card, or //c -- also RamWorks III aux card
 static bool g_appletiniRamWorks = false;
@@ -417,7 +418,7 @@ SS_CARDTYPE GetCurrentExpansionMemType()
 
 UINT GetRamWorksMemorySize()
 {
-	return g_uMaxExBanks;
+	return g_configAuxNumberOfBanks;
 }
 
 void SetRamWorksMemorySize(UINT banks, bool updateRegistry/*=true*/)
@@ -427,6 +428,10 @@ void SetRamWorksMemorySize(UINT banks, bool updateRegistry/*=true*/)
 		banks = kMaxExMemoryBanks;
 
 	g_uMaxExBanks = banks;
+	g_configAuxNumberOfBanks = banks;
+
+	if (IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini)
+		g_uMaxExBanks = static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).GetRamWorksBankCount();
 
 	if (updateRegistry)
 		SetRegistryAuxNumberOfBanks();
@@ -435,7 +440,7 @@ void SetRamWorksMemorySize(UINT banks, bool updateRegistry/*=true*/)
 void SetRegistryAuxNumberOfBanks()
 {
 	std::string regSection = RegGetConfigSlotSection(SLOT_AUX);
-	RegSaveValue(regSection.c_str(), REGVALUE_AUX_NUM_BANKS, true, g_uMaxExBanks);
+	RegSaveValue(regSection.c_str(), REGVALUE_AUX_NUM_BANKS, true, g_configAuxNumberOfBanks);
 }
 
 UINT GetRamWorksActiveBank()
@@ -2068,7 +2073,7 @@ void MemInitialize()
 
 #ifdef RAMWORKS
 	UINT appletiniBanks = 0;
-	if (IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini && GetCardMgr().QueryAux() != CT_RamWorksIII)
+	if (IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini)	// Appletini card will override whatever is in aux slot
 		appletiniBanks = static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).GetRamWorksBankCount();
 	g_appletiniRamWorks = appletiniBanks != 0;
 	if (g_appletiniRamWorks)
@@ -2853,7 +2858,11 @@ const std::string& MemGetSnapshotCardNameRamWorksIII()
 	return name;
 }
 
-static const char kAppletiniRamWorksName[] = "Appletini ONE RamWorks";
+const std::string& MemGetSnapshotCardNameAppletiniRamWorks()
+{
+	static const std::string name("Appletini ONE RamWorks");
+	return name;
+}
 
 static const std::string& MemGetSnapshotStructName()
 {
@@ -3030,6 +3039,21 @@ bool MemLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT unitVersion)
 	return true;
 }
 
+static std::string MemGetCardName(const SS_CARDTYPE cardType, const bool isValidAppletini)
+{
+	if (g_appletiniRamWorks && isValidAppletini)	// Appletini has priority over any physical card in aux slot
+		return MemGetSnapshotCardNameAppletiniRamWorks();
+
+	switch (cardType)
+	{
+		case CT_Empty:			return Card::GetCardNameEmpty();
+		case CT_80Col:			return MemGetSnapshotCardName80Col();
+		case CT_Extended80Col:	return MemGetSnapshotCardNameExtended80Col();
+		case CT_RamWorksIII:	return MemGetSnapshotCardNameRamWorksIII();
+		default: 				return "";
+	}
+}
+
 void MemSaveSnapshotAux(YamlSaveHelper& yamlSaveHelper)
 {
 	if (IS_APPLE2)
@@ -3048,13 +3072,8 @@ void MemSaveSnapshotAux(YamlSaveHelper& yamlSaveHelper)
 	{
 		YamlSaveHelper::Label unitState(yamlSaveHelper, "%s:\n", SS_YAML_KEY_STATE);
 
-		const SS_CARDTYPE cardType = MemGetEffectiveAuxType();				// Appletini appears as CT_RamWorksIII
-		std::string card =	g_appletiniRamWorks ? kAppletiniRamWorksName :	// Appletini has priority over any physical card in aux slot
-							cardType == CT_Empty ? Card::GetCardNameEmpty() :
-							cardType == CT_80Col ? MemGetSnapshotCardName80Col() :
-							cardType == CT_Extended80Col ? MemGetSnapshotCardNameExtended80Col() :
-							cardType == CT_RamWorksIII ? MemGetSnapshotCardNameRamWorksIII() :
-							"";
+		const SS_CARDTYPE cardType = MemGetEffectiveAuxType();	// Appletini card appears as CT_RamWorksIII
+		std::string card = MemGetCardName(cardType, true);
 		_ASSERT(!card.empty());
 
 		yamlSaveHelper.SaveString(SS_YAML_KEY_CARD, card.c_str());
@@ -3079,14 +3098,9 @@ void MemSaveSnapshotAux(YamlSaveHelper& yamlSaveHelper)
 
 			if (g_appletiniRamWorks)
 			{
-				yamlSaveHelper.SaveString(SS_YAML_KEY_CONFIGURED_AUX_CARD,
-					GetCardMgr().QueryAux() == CT_Empty ? Card::GetCardNameEmpty() :
-					GetCardMgr().QueryAux() == CT_80Col ? MemGetSnapshotCardName80Col() :
-					GetCardMgr().QueryAux() == CT_Extended80Col ? MemGetSnapshotCardNameExtended80Col() :
-					MemGetSnapshotCardNameRamWorksIII());
-				// Real aux RamWorksIII may have different config to Appletini's rw3
-//				yamlSaveHelper.SaveHexUint16(SS_YAML_KEY_CONFIGURED_AUX_BANKS,
-//					GetCardMgr().QueryAux() != CT_RamWorksIII ? 1 : g_uMaxExBanks);
+				yamlSaveHelper.SaveString(SS_YAML_KEY_CONFIGURED_AUX_CARD, MemGetCardName(cardType, false));
+				// Real aux slot's rw3 may have different bank config to Appletini's rw3
+				yamlSaveHelper.Save("%s: 0x%03X\n", SS_YAML_KEY_CONFIGURED_AUX_BANKS, g_configAuxNumberOfBanks);
 				// NB. memory from these aux cards isn't persisted, since only Appletini's is accessible
 			}
 
@@ -3103,24 +3117,34 @@ void MemSaveSnapshotAux(YamlSaveHelper& yamlSaveHelper)
 	}
 }
 
+static SS_CARDTYPE MemGetCardType(const std::string& card, const bool isValidAppletini)
+{
+	if (card == Card::GetCardNameEmpty())
+		return CT_Empty;
+	else if (card == MemGetSnapshotCardName80Col())
+		return CT_80Col;
+	else if (card == MemGetSnapshotCardNameExtended80Col())
+		return CT_Extended80Col;
+	else if (card == MemGetSnapshotCardNameRamWorksIII() || card == MemGetSnapshotCardNameRamWorksIIIOld())
+		return CT_RamWorksIII;
+
+	if (card == MemGetSnapshotCardNameAppletiniRamWorks() && isValidAppletini)
+	{
+		g_appletiniRamWorks = true;
+		return CT_RamWorksIII;
+	}
+
+	throw std::runtime_error(SS_YAML_KEY_UNIT ": AuxSlot: Unknown card: " + card);
+}
+
 static SS_CARDTYPE MemLoadSnapshotAuxCommon(YamlLoadHelper& yamlLoadHelper, const std::string& card)
 {
 	g_uMaxExBanks = 1;	// Must be at least 1 (for aux mem) - regardless of Apple2 type!
 	g_uActiveBank = 0;
 	_ASSERT(MemGetBankPtr(1, false));	// Ensure there is always aux mem (eg. for CT_80Col or CT_VidHD)
 
-	g_appletiniRamWorks = card == kAppletiniRamWorksName;
-	SS_CARDTYPE cardType;
-	if (card == Card::GetCardNameEmpty())
-		cardType = CT_Empty;
-	else if (card == MemGetSnapshotCardName80Col())
-		cardType = CT_80Col;
-	else if (card == MemGetSnapshotCardNameExtended80Col() || g_appletiniRamWorks)	// TODO: why pick ext80 card?
-		cardType = CT_Extended80Col;
-	else if (card == MemGetSnapshotCardNameRamWorksIII() || card == MemGetSnapshotCardNameRamWorksIIIOld())
-		cardType = CT_RamWorksIII;
-	else
-		throw std::runtime_error(SS_YAML_KEY_UNIT ": AuxSlot: Unknown card: " + card);
+	g_appletiniRamWorks = false;
+	SS_CARDTYPE cardType = MemGetCardType(card, true);
 
 	// "State"
 	UINT numAuxBanks = 0, activeAuxBank = 0;
@@ -3161,7 +3185,7 @@ static SS_CARDTYPE MemLoadSnapshotAuxCommon(YamlLoadHelper& yamlLoadHelper, cons
 				throw std::runtime_error(SS_YAML_KEY_UNIT ": AuxSlot: Bad aux slot card state");
 		}
 
-		g_uMaxExBanks = numAuxBanks;
+		g_uMaxExBanks = g_configAuxNumberOfBanks = numAuxBanks;
 		g_uActiveBank = activeAuxBank;
 
 		//
@@ -3187,16 +3211,12 @@ static SS_CARDTYPE MemLoadSnapshotAuxCommon(YamlLoadHelper& yamlLoadHelper, cons
 	SS_CARDTYPE configuredCard = cardType;
 	if (g_appletiniRamWorks)
 	{
-		// Older snapshots always used an extended 80-column card.
-		bool found = false;
-		const std::string name = yamlLoadHelper.LoadString_NoThrow(SS_YAML_KEY_CONFIGURED_AUX_CARD, found);
-		if (found && name == Card::GetCardNameEmpty())
-			configuredCard = CT_Empty;
-		else if (found && name != MemGetSnapshotCardNameExtended80Col())
-			throw std::runtime_error("Invalid auxiliary card for Appletini RamWorks");
+		configuredCard = MemGetCardType(yamlLoadHelper.LoadString(SS_YAML_KEY_CONFIGURED_AUX_CARD), false);
+		g_configAuxNumberOfBanks = yamlLoadHelper.LoadUint(SS_YAML_KEY_CONFIGURED_AUX_BANKS);
 	}
-	GetCardMgr().InsertAux(configuredCard);
+
 	// InsertAux records the physical card size. Appletini supplies the 64KiB banks.
+	GetCardMgr().InsertAux(configuredCard);	// Post: may change g_uMaxExBanks
 	if (g_appletiniRamWorks)
 		g_uMaxExBanks = numAuxBanks;
 
