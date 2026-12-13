@@ -86,6 +86,7 @@ private:
 	void DlgRamWorks3OK(HWND hWnd);
 
 	void ConfigResetDisk2(UINT slot);
+	void ConfigResetAppletini(UINT slot);
 	void ConfigResetHarddisk(UINT slot);
 	void ConfigResetSSC(UINT slot);
 	void ConfigResetPrinter(UINT slot);

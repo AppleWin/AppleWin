@@ -490,8 +490,7 @@ void CPageSlots::ResetCardOptionsToDefault(UINT slot)
 	{
 		ConfigResetDisk2(slot);
 		ConfigResetHarddisk(slot);
-		if (slot == SLOT7)
-			m_PropertySheetHelper.GetConfigNew().m_appletini = AppletiniSettings{};
+		ConfigResetAppletini(slot);
 		ConfigResetSSC(slot);
 		ConfigResetPrinter(slot);
 		ConfigResetMouseCard(slot);
@@ -806,6 +805,15 @@ INT_PTR CALLBACK CPageSlots::DlgProcAppletini(HWND hWnd, UINT message, WPARAM wp
 		return TRUE;
 	}
 	return FALSE;
+}
+
+void CPageSlots::ConfigResetAppletini(UINT slot)
+{
+	CConfigNeedingRestart& configNew = m_PropertySheetHelper.GetConfigNew();
+	if (configNew.m_Slot[slot] == CT_Appletini)
+	{
+		configNew.m_appletini = AppletiniSettings{};
+	}
 }
 
 //===========================================================================
