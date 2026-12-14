@@ -46,7 +46,7 @@ bool RiffInitWriteFile(const char* pszFile, unsigned int sample_rate, unsigned i
 		return false;
 
 #if _DEBUG
-	char startDir[_MAX_PATH];
+	char startDir[MAX_PATH];
 	GetCurrentDirectory(sizeof(startDir), startDir);
 	LogOutput("RiffInitWriteFile() startDir=%s\n", startDir);
 #endif
