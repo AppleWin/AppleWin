@@ -603,22 +603,22 @@ void YamlSaveHelper::SaveDouble(const char* key, double value)
 	Save("%s: %f\n", key, value);
 }
 
-// Pre: uMemSize must be multiple of 8
+// Pre: uMemSize = [1..64KiB-1]
 void YamlSaveHelper::SaveMemory(const LPBYTE pMemBase, const UINT uMemSize, const UINT offset/*=0*/)
 {
-	if (uMemSize & 7)
-		throw std::runtime_error("Memory: size must be multiple of 8");
-
 	const UINT kIndent = m_indent;
+	const size_t kAddrSize = 6;
+	const size_t kEolSize = 2;
 
 	const UINT kStride = 64;
 	const char szHex[] = "0123456789ABCDEF"; 
 
-	size_t lineSize = kIndent+6+2*kStride+2;	// "AAAA: 00010203...3F\n\00" = 6+ 2*64 +2
-	char* const pLine = new char [lineSize];
+	const size_t kMaxLineSize = kIndent + kAddrSize + 2*kStride + kEolSize;	// "AAAA: 00010203...3F\n\00" = 6+ 2*64 +2
+	char* const pLine = new char [kMaxLineSize];
 
 	for (uint32_t addr = offset; addr < (uMemSize + offset); addr += kStride)
 	{
+		size_t lineSize = kIndent + kAddrSize + kEolSize;
 		char* pDst = pLine;
 		for (UINT i=0; i<kIndent; i++)
 			*pDst++ = ' ';
@@ -633,22 +633,31 @@ void YamlSaveHelper::SaveMemory(const LPBYTE pMemBase, const UINT uMemSize, cons
 
 		for (UINT i=0; i<kStride; i+=8)
 		{
-			if (addr + i >= (uMemSize + offset))	// Support short final line (still multiple of 8 bytes)
+			int remaining = uMemSize + offset - addr - i;
+			if (remaining >= 8)
 			{
-				lineSize = lineSize - 2*kStride + 2*i;
+				BYTE d;
+				d = *pMem++; *pDst++ = szHex[d >> 4]; *pDst++ = szHex[d & 0xf];
+				d = *pMem++; *pDst++ = szHex[d >> 4]; *pDst++ = szHex[d & 0xf];
+				d = *pMem++; *pDst++ = szHex[d >> 4]; *pDst++ = szHex[d & 0xf];
+				d = *pMem++; *pDst++ = szHex[d >> 4]; *pDst++ = szHex[d & 0xf];
+
+				d = *pMem++; *pDst++ = szHex[d >> 4]; *pDst++ = szHex[d & 0xf];
+				d = *pMem++; *pDst++ = szHex[d >> 4]; *pDst++ = szHex[d & 0xf];
+				d = *pMem++; *pDst++ = szHex[d >> 4]; *pDst++ = szHex[d & 0xf];
+				d = *pMem++; *pDst++ = szHex[d >> 4]; *pDst++ = szHex[d & 0xf];
+				lineSize += 8*2;
+			}
+			else
+			{
+				_ASSERT(remaining >= 0);
+				while (remaining--)
+				{
+					BYTE d = *pMem++; *pDst++ = szHex[d >> 4]; *pDst++ = szHex[d & 0xf];
+					lineSize += 1 * 2;
+				}
 				break;
 			}
-
-			BYTE d;
-			d = *pMem++; *pDst++ = szHex[d>>4]; *pDst++ = szHex[d&0xf];
-			d = *pMem++; *pDst++ = szHex[d>>4]; *pDst++ = szHex[d&0xf];
-			d = *pMem++; *pDst++ = szHex[d>>4]; *pDst++ = szHex[d&0xf];
-			d = *pMem++; *pDst++ = szHex[d>>4]; *pDst++ = szHex[d&0xf];
-
-			d = *pMem++; *pDst++ = szHex[d>>4]; *pDst++ = szHex[d&0xf];
-			d = *pMem++; *pDst++ = szHex[d>>4]; *pDst++ = szHex[d&0xf];
-			d = *pMem++; *pDst++ = szHex[d>>4]; *pDst++ = szHex[d&0xf];
-			d = *pMem++; *pDst++ = szHex[d>>4]; *pDst++ = szHex[d&0xf];
 		}
 
 		*pDst++ = '\n';

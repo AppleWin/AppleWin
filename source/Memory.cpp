@@ -2892,6 +2892,17 @@ static void MemSaveSnapshotMemory(YamlSaveHelper& yamlSaveHelper, bool bIsMainMe
 {
 	LPBYTE pMemBase = MemGetBankPtr(bank);
 
+	for (UINT i=0; i<size; i++)
+	{
+		if (pMemBase[i] != 0)
+			break;
+		if (i != size - 1)
+			continue;
+
+		size = 1;	// When bank is all zeros, then just save 1 zero byte
+		break;
+	}
+
 	if (bIsMainMem)
 	{
 		YamlSaveHelper::Label state(yamlSaveHelper, "%s:\n", MemGetSnapshotMainMemStructName().c_str());
