@@ -289,6 +289,8 @@ public:
 	BYTE GetAppletiniNewVideo() const { return m_appletiniNewVideo; }
 	bool HasVidHD() { return m_hasVidHD; }
 	void SetVidHD(bool hasVidHD) { m_hasVidHD = hasVidHD; }
+	BYTE GetAppletiniNewVideo() { return m_appletiniNewVideo; }
+	void SetAppletiniNewVideo(BYTE newVideo) { m_appletiniNewVideo = newVideo; }
 
 	static const UINT kVideoRomSize2K = 1024*2;
 	static const UINT kVideoRomSize4K = kVideoRomSize2K*2;

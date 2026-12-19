@@ -9,6 +9,7 @@
 #include "Interface.h"
 #include "Memory.h"
 #include "Registry.h"
+#include "Video.h"
 #include "YamlHelper.h"
 #include "../resource/resource.h"
 
@@ -228,6 +229,9 @@ const std::string& AppletiniCard::GetSnapshotCardName()
 	return name;
 }
 
+constexpr const char kAppletiniVideoKey[] = "Appletini Video";
+constexpr const char kNewVideoKey[] = "New Video";
+
 void AppletiniCard::SaveRamDisk(YamlSaveHelper& yaml)
 {
 	yaml.SaveBool("RAM32 Enabled", m_port.ram_enabled_);
@@ -297,6 +301,13 @@ void AppletiniCard::SaveSnapshot(YamlSaveHelper& yaml)
 	yaml.SaveUint("AMEM Completed Descriptors", m_port.amem_.last_completed_descriptors_);
 	yaml.SaveUint("AMEM Completed Bytes", m_port.amem_.last_completed_bytes_);
 	yaml.SaveUint("AMEM Elapsed Microseconds", m_port.amem_.last_elapsed_us_);
+
+	if (GetVideo().HasAppletiniVideo())
+	{
+		YamlSaveHelper::Label appletini(yaml, "%s:\n", kAppletiniVideoKey);
+		yaml.SaveHexUint8(kNewVideoKey, GetVideo().GetAppletiniNewVideo());
+		AppletiniDisplaySave(yaml);
+	}
 }
 
 bool AppletiniCard::LoadSnapshot(YamlLoadHelper& yaml, UINT version)
@@ -350,5 +361,13 @@ bool AppletiniCard::LoadSnapshot(YamlLoadHelper& yaml, UINT version)
 		m_port.amem_.last_completed_bytes_ = yaml.LoadUint("AMEM Completed Bytes");
 		m_port.amem_.last_elapsed_us_ = yaml.LoadUint("AMEM Elapsed Microseconds");
 	}
+
+	if (yaml.GetSubMap(kAppletiniVideoKey))
+	{
+		GetVideo().SetAppletiniNewVideo((BYTE)yaml.LoadUint(kNewVideoKey));
+		AppletiniDisplayLoad(yaml);
+		yaml.PopMap();
+	}
+
 	return true;
 }

@@ -334,12 +334,6 @@ void Video::VideoSaveSnapshot(YamlSaveHelper& yamlSaveHelper)
 	yamlSaveHelper.SaveHexUint32(SS_YAML_KEY_VIDEO_MODE, g_uVideoMode);
 	yamlSaveHelper.SaveUint(SS_YAML_KEY_CYCLES_THIS_FRAME, g_dwCyclesThisFrame);
 	yamlSaveHelper.SaveUint(SS_YAML_KEY_VIDEO_REFRESH_RATE, (UINT)GetVideoRefreshRate());
-	if (HasAppletiniVideo())
-	{
-		YamlSaveHelper::Label appletini(yamlSaveHelper, "Appletini Video:\n");
-		yamlSaveHelper.SaveHexUint8("New Video", m_appletiniNewVideo);
-		AppletiniDisplaySave(yamlSaveHelper);
-	}
 }
 
 void Video::VideoLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
@@ -358,12 +352,6 @@ void Video::VideoLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
 	g_uVideoMode = yamlLoadHelper.LoadUint(SS_YAML_KEY_VIDEO_MODE);
 	g_dwCyclesThisFrame = yamlLoadHelper.LoadUint(SS_YAML_KEY_CYCLES_THIS_FRAME);
 	m_appletiniNewVideo = 0;
-	if (yamlLoadHelper.GetSubMap("Appletini Video"))
-	{
-		m_appletiniNewVideo = (BYTE)yamlLoadHelper.LoadUint("New Video");
-		AppletiniDisplayLoad(yamlLoadHelper);
-		yamlLoadHelper.PopMap();
-	}
 
 	yamlLoadHelper.PopMap();
 }
