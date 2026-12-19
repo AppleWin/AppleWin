@@ -335,34 +335,30 @@ bool AppletiniCard::LoadSnapshot(YamlLoadHelper& yaml, UINT version)
 	m_settings = AppletiniSettings{};
 	m_settings.ram32 = m_port.ramdisk_enabled();
 	m_speedControl = 0;
-	if (version >= 3)
-	{
-		m_settings.clockHz = yaml.LoadUint("CPU Clock Hz");
-		m_settings.ignoreC074 = yaml.LoadBool("Ignore C074");
-		m_settings.ramWorksMB = version >= 4 ? yaml.LoadUint("RamWorks MB") : (yaml.LoadBool("RamWorks Enabled") ? 8 : 0);
-		if (!IsValidRamWorksSize(m_settings.ramWorksMB))
-			throw std::runtime_error("Invalid Appletini RamWorks size");
-		const UINT control = yaml.LoadUint("Speed Control");
-		if (!IsValidClock(m_settings.clockHz) || control > 3)
-			throw std::runtime_error("Invalid Appletini clock setting");
-		m_speedControl = static_cast<BYTE>(control);
-	}
+
+	m_settings.clockHz = yaml.LoadUint("CPU Clock Hz");
+	m_settings.ignoreC074 = yaml.LoadBool("Ignore C074");
+	m_settings.ramWorksMB = yaml.LoadUint("RamWorks MB");
+	if (!IsValidRamWorksSize(m_settings.ramWorksMB))
+		throw std::runtime_error("Invalid Appletini RamWorks size");
+	const UINT control = yaml.LoadUint("Speed Control");
+	if (!IsValidClock(m_settings.clockHz) || control > 3)
+		throw std::runtime_error("Invalid Appletini clock setting");
+	m_speedControl = static_cast<BYTE>(control);
 	m_port.amem_.set_ramworks_16mb(m_settings.ramWorksMB == 16);
 	ApplyClock();
-	if (version >= 2)
-	{
-		const UINT family = yaml.LoadUint("Preflight Family");
-		LoadFifo(yaml, "Preflight Prefix", m_port.preflight_prefix_);
-		const size_t length = m_port.preflight_prefix_.size();
-		if (family > 2 || length != (family == 1 ? 6u : (family == 2 ? 10u : 0u)) ||
-			(length && m_port.preflight_prefix_.front() != 2))
-			throw std::runtime_error("Invalid Appletini write preflight");
-		m_port.preflight_family_ = static_cast<BYTE>(family);
-		m_port.amem_.last_error_ = static_cast<BYTE>(yaml.LoadUint("AMEM Last Error"));
-		m_port.amem_.last_completed_descriptors_ = static_cast<BYTE>(yaml.LoadUint("AMEM Completed Descriptors"));
-		m_port.amem_.last_completed_bytes_ = yaml.LoadUint("AMEM Completed Bytes");
-		m_port.amem_.last_elapsed_us_ = yaml.LoadUint("AMEM Elapsed Microseconds");
-	}
+
+	const UINT family = yaml.LoadUint("Preflight Family");
+	LoadFifo(yaml, "Preflight Prefix", m_port.preflight_prefix_);
+	const size_t length = m_port.preflight_prefix_.size();
+	if (family > 2 || length != (family == 1 ? 6u : (family == 2 ? 10u : 0u)) ||
+		(length && m_port.preflight_prefix_.front() != 2))
+		throw std::runtime_error("Invalid Appletini write preflight");
+	m_port.preflight_family_ = static_cast<BYTE>(family);
+	m_port.amem_.last_error_ = static_cast<BYTE>(yaml.LoadUint("AMEM Last Error"));
+	m_port.amem_.last_completed_descriptors_ = static_cast<BYTE>(yaml.LoadUint("AMEM Completed Descriptors"));
+	m_port.amem_.last_completed_bytes_ = yaml.LoadUint("AMEM Completed Bytes");
+	m_port.amem_.last_elapsed_us_ = yaml.LoadUint("AMEM Elapsed Microseconds");
 
 	CpuAppletiniLoadSnapshot(yaml);
 
