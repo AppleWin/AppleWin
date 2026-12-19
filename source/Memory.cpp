@@ -431,7 +431,11 @@ void SetRamWorksMemorySize(UINT banks, bool updateRegistry/*=true*/)
 	g_configAuxNumberOfBanks = banks;
 
 	if (IsAppleIIe(GetApple2Type()) && GetCardMgr().QuerySlot(SLOT7) == CT_Appletini)
-		g_uMaxExBanks = static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).GetRamWorksBankCount();
+	{
+		UINT appletiniBanks = static_cast<AppletiniCard&>(GetCardMgr().GetRef(SLOT7)).GetRamWorksBankCount();
+		if (appletiniBanks)
+			g_uMaxExBanks = appletiniBanks;
+	}
 
 	if (updateRegistry)
 		SetRegistryAuxNumberOfBanks();
