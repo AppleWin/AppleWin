@@ -249,65 +249,70 @@ AppletiniFrame AppletiniDisplayFrame()
 	return {overlayPicture.data(), outputWidth, outputHeight};
 }
 
-// AppleWin's memory maps have four hexadecimal address digits per key and
-// encode eight bytes per group. Start a new map at each 64 KiB boundary.
-static void savePages(YamlSaveHelper &yaml, const char *name, BYTE *bytes, size_t size)
-{
-	for (size_t pos = 0; pos < size; pos += 65536)
-	{
-		YamlSaveHelper::Label page(yaml, "%s %u:\n", name, static_cast<unsigned>(pos / 65536));
-		yaml.SaveMemory(bytes + pos, static_cast<UINT>((std::min)(size - pos, size_t(65536))));
-	}
-}
-static void loadPages(YamlLoadHelper &yaml, const char *name, BYTE *bytes, size_t size)
-{
-	for (size_t pos = 0; pos < size; pos += 65536)
-	{
-		std::string key = std::string(name) + " " + std::to_string(pos / 65536);
-		if (!yaml.GetSubMap(key))
-			throw std::runtime_error("Missing Appletini video map: " + key);
-		yaml.LoadMemory(bytes + pos, (std::min)(size - pos, size_t(65536)));
-		yaml.PopMap();
-	}
-}
+//===========================================================================
+
+constexpr const char kTextColorKey[] = "Text Color";
+constexpr const char kBorderKey[] = "Border";
+constexpr const char kMonochromeKey[] = "Monochrome";
+constexpr const char k7FlagsKey[] = "V7 Flags";
+constexpr const char k7ModeKey[] = "V7 Mode";
+constexpr const char k7SequenceKey[] = "V7 Sequence";
+constexpr const char kTextOverlayKey[] = "Text Overlay";
+constexpr const char kHeldFrameKey[] = "Held Frame";
+constexpr const char kHeldPixelsKey[] = "Held Pixels";
 
 void AppletiniDisplaySave(YamlSaveHelper &yaml)
 {
-	yaml.SaveHexUint8("Text Color", textColor);
-	yaml.SaveHexUint8("Border", border);
-	yaml.SaveHexUint8("Monochrome", monochrome);
-	yaml.SaveHexUint8("V7 Flags", video7.flags);
-	yaml.SaveHexUint8("V7 Mode", video7.mode);
-	yaml.SaveHexUint8("V7 Sequence", video7.sequence);
+	yaml.SaveHexUint8(kTextColorKey, textColor);
+	yaml.SaveHexUint8(kBorderKey, border);
+	yaml.SaveHexUint8(kMonochromeKey, monochrome);
+	yaml.SaveHexUint8(k7FlagsKey, video7.flags);
+	yaml.SaveHexUint8(k7ModeKey, video7.mode);
+	yaml.SaveHexUint8(k7SequenceKey, video7.sequence);
 	auto bytes = overlay.save();
 	bytes.resize((bytes.size() + 7) & ~size_t(7));
-	savePages(yaml, "Text Overlay", bytes.data(), bytes.size());
+	{
+		YamlSaveHelper::Label page(yaml, "%s:\n", kTextOverlayKey);
+		yaml.SaveMemory(bytes.data(), (UINT)bytes.size());
+	}
 	const bool held = !lastPicture.empty() && appletini_legacy_load_hold_requested(MemGetBankPtr(0));
-	yaml.SaveBool("Held Frame", held);
+	yaml.SaveBool(kHeldFrameKey, held);
 	if (held)
-		savePages(yaml, "Held Pixels", reinterpret_cast<BYTE *>(lastPicture.data()), 4 * lastPicture.size());
+	{
+		YamlSaveHelper::Label page(yaml, "%s:\n", kHeldPixelsKey);
+		yaml.SaveMemory(reinterpret_cast<BYTE*>(lastPicture.data()), (UINT)(4 * lastPicture.size()));
+	}
 }
 void AppletiniDisplayLoad(YamlLoadHelper &yaml)
 {
 	bool found;
-	std::string color = yaml.LoadString_NoThrow("Text Color", found);
+	std::string color = yaml.LoadString_NoThrow(kTextColorKey, found);
 	if (!found)
-		return; // Stage 2 snapshot.
+		return;
+
 	textColor = static_cast<BYTE>(strtoul(color.c_str(), nullptr, 0));
-	border = yaml.LoadUint("Border") & 15;
-	monochrome = static_cast<BYTE>(yaml.LoadUint("Monochrome"));
-	video7.flags = static_cast<BYTE>(yaml.LoadUint("V7 Flags"));
-	video7.mode = static_cast<BYTE>(yaml.LoadUint("V7 Mode"));
-	video7.sequence = static_cast<BYTE>(yaml.LoadUint("V7 Sequence"));
+	border = yaml.LoadUint(kBorderKey) & 15;
+	monochrome = static_cast<BYTE>(yaml.LoadUint(kMonochromeKey));
+	video7.flags = static_cast<BYTE>(yaml.LoadUint(k7FlagsKey));
+	video7.mode = static_cast<BYTE>(yaml.LoadUint(k7ModeKey));
+	video7.sequence = static_cast<BYTE>(yaml.LoadUint(k7SequenceKey));
 	const size_t size = overlay.save().size();
 	std::vector<BYTE> bytes((size + 7) & ~size_t(7));
-	loadPages(yaml, "Text Overlay", bytes.data(), bytes.size());
+	{
+		if (!yaml.GetSubMap(kTextOverlayKey))
+			throw std::runtime_error("Missing Appletini video map: " + std::string(kTextOverlayKey));
+		yaml.LoadMemory(bytes.data(), bytes.size());
+		yaml.PopMap();
+	}
 	bytes.resize(size);
 	overlay.load(bytes);
 	updateCapture();
-	if (yaml.LoadBool("Held Frame"))
+	if (yaml.LoadBool(kHeldFrameKey))
 	{
 		lastPicture.resize(canvasWidth * canvasHeight);
-		loadPages(yaml, "Held Pixels", reinterpret_cast<BYTE *>(lastPicture.data()), 4 * lastPicture.size());
+		if (!yaml.GetSubMap(kHeldPixelsKey))
+			throw std::runtime_error("Missing Appletini video map: " + std::string(kHeldPixelsKey));
+		yaml.LoadMemory(reinterpret_cast<BYTE*>(lastPicture.data()), 4 * lastPicture.size());
+		yaml.PopMap();
 	}
 }

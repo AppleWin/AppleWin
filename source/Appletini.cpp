@@ -220,6 +220,8 @@ void AppletiniCard::Reset(bool powerCycle)
 	}
 }
 
+//===========================================================================
+
 const std::string& AppletiniCard::GetSnapshotCardName()
 {
 	static const std::string name("Appletini ONE");
