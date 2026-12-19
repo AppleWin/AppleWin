@@ -302,6 +302,8 @@ void AppletiniCard::SaveSnapshot(YamlSaveHelper& yaml)
 	yaml.SaveUint("AMEM Completed Bytes", m_port.amem_.last_completed_bytes_);
 	yaml.SaveUint("AMEM Elapsed Microseconds", m_port.amem_.last_elapsed_us_);
 
+	CpuAppletiniSaveSnapshot(yaml);
+
 	if (GetVideo().HasAppletiniVideo())
 	{
 		YamlSaveHelper::Label appletini(yaml, "%s:\n", kAppletiniVideoKey);
@@ -361,6 +363,8 @@ bool AppletiniCard::LoadSnapshot(YamlLoadHelper& yaml, UINT version)
 		m_port.amem_.last_completed_bytes_ = yaml.LoadUint("AMEM Completed Bytes");
 		m_port.amem_.last_elapsed_us_ = yaml.LoadUint("AMEM Elapsed Microseconds");
 	}
+
+	CpuAppletiniLoadSnapshot(yaml);
 
 	if (yaml.GetSubMap(kAppletiniVideoKey))
 	{

@@ -510,7 +510,7 @@ static __forceinline bool IRQ(ULONG& uExecutedCycles, bool& flagc, bool& flagn, 
 //===========================================================================
 
 // CPU instructions consume fractional Apple II bus cycles under acceleration.
-// All I/O handlers, the scanner, VIA timers and audio continue to use bus cycles.
+// All I/O handlers, the scanner, 6522 (VIA) timers and audio continue to use bus cycles.
 static UINT g_appletiniTargetHz = 0;
 static uint32_t g_appletiniBusStep = 0; // 32-bit fraction; zero means one whole cycle
 static uint32_t g_appletiniBusFraction = 0;
@@ -1128,22 +1128,6 @@ void CpuSaveSnapshot(YamlSaveHelper& yamlSaveHelper)
 	yamlSaveHelper.SaveHexUint16(SS_YAML_KEY_REGPC, regs.pc);
 	yamlSaveHelper.SaveHexUint64(SS_YAML_KEY_CUMULATIVE_CYCLES, g_nCumulativeCycles);
 	yamlSaveHelper.SaveBool(SS_YAML_KEY_IRQ_DEFER_1_OPCODE, g_irqDefer1Opcode);
-	if (GetCardMgr().QuerySlot(SLOT7) == CT_Appletini)
-	{
-		YamlSaveHelper::Label clock(yamlSaveHelper, "Appletini Clock:\n");
-		if (g_appletiniTargetHz == kAppletiniTurbo)
-		{
-			YamlSaveHelper::Label cache(yamlSaveHelper, "TURBO Fetch Tags:\n");
-			yamlSaveHelper.SaveMemory(reinterpret_cast<BYTE*>(g_appletiniTurboTags), sizeof(g_appletiniTurboTags));
-		}
-		yamlSaveHelper.SaveUint("Bus Phase", g_appletiniBusFraction);
-		yamlSaveHelper.SaveUint("Adaptive Hz", static_cast<UINT>(g_appletiniAdaptiveHz));
-		if (g_appletiniSlotSlowCycles)
-		{
-			YamlSaveHelper::Label window(yamlSaveHelper, "Sound Slot Slowdown:\n");
-			yamlSaveHelper.SaveUint("Cycles Remaining", g_appletiniSlotSlowCycles);
-		}
-	}
 }
 
 void CpuLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
@@ -1177,21 +1161,41 @@ void CpuLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version)
 	g_appletiniSlotSlowCycles = 0;
 	g_appletiniSoundSlotAccess = false;
 	g_appletiniAdaptiveHz = 33333333.0;
-	if (yamlLoadHelper.GetSubMap("Appletini Clock"))
+
+	yamlLoadHelper.PopMap();
+}
+
+constexpr const char kAppletiniClockKey[] = "Appletini Clock";
+constexpr const char kTurboFetchTagsKey[] = "TURBO Fetch Tags";
+constexpr const char kBusPhaseKey[] = "Bus Phase";
+constexpr const char kAdaptiveHzKey[] = "Adaptive Hz";
+constexpr const char kSlowCyclesRemainingKey[] = "Slow Cycles Remaining";
+
+void CpuAppletiniSaveSnapshot(YamlSaveHelper& yamlSaveHelper)
+{
+	YamlSaveHelper::Label clock(yamlSaveHelper, "%s:\n", kAppletiniClockKey);
+	if (g_appletiniTargetHz == kAppletiniTurbo)
 	{
-		if (yamlLoadHelper.GetSubMap("TURBO Fetch Tags"))
+		YamlSaveHelper::Label cache(yamlSaveHelper, "%s:\n", kTurboFetchTagsKey);
+		yamlSaveHelper.SaveMemory(reinterpret_cast<BYTE*>(g_appletiniTurboTags), sizeof(g_appletiniTurboTags));
+	}
+	yamlSaveHelper.SaveUint(kBusPhaseKey, g_appletiniBusFraction);
+	yamlSaveHelper.SaveUint(kAdaptiveHzKey, static_cast<UINT>(g_appletiniAdaptiveHz));
+	yamlSaveHelper.SaveUint(kSlowCyclesRemainingKey, g_appletiniSlotSlowCycles);
+}
+
+void CpuAppletiniLoadSnapshot(YamlLoadHelper& yamlLoadHelper)
+{
+	if (yamlLoadHelper.GetSubMap(kAppletiniClockKey))
+	{
+		if (yamlLoadHelper.GetSubMap(kTurboFetchTagsKey))
 		{
 			yamlLoadHelper.LoadMemory(reinterpret_cast<BYTE*>(g_appletiniTurboTags), sizeof(g_appletiniTurboTags));
 			yamlLoadHelper.PopMap();
 		}
-		g_appletiniBusFraction = yamlLoadHelper.LoadUint("Bus Phase");
-		if (yamlLoadHelper.GetSubMap("Sound Slot Slowdown"))
-		{
-			g_appletiniSlotSlowCycles = (std::min)(kAppletiniSoundSlotCycles, yamlLoadHelper.LoadUint("Cycles Remaining"));
-			yamlLoadHelper.PopMap();
-		}
-		g_appletiniAdaptiveHz = (std::max)(Get6502BaseClock(), double(yamlLoadHelper.LoadUint("Adaptive Hz")));
-		yamlLoadHelper.PopMap();
+		g_appletiniBusFraction = yamlLoadHelper.LoadUint(kBusPhaseKey);
+		g_appletiniAdaptiveHz = (std::max)(Get6502BaseClock(), double(yamlLoadHelper.LoadUint(kAdaptiveHzKey)));
+		g_appletiniSlotSlowCycles = (std::min)(kAppletiniSoundSlotCycles, yamlLoadHelper.LoadUint(kSlowCyclesRemainingKey));
 	}
 	UpdateAppletiniBusStep();
 
