@@ -608,7 +608,7 @@ void CpuAccessAppletiniBus()
 		++g_appletiniBusAccesses;
 }
 
-// VIA accesses can sample partway through an instruction. Split the TURBO
+// 6522 (VIA) accesses can sample partway through an instruction. Split the TURBO
 // fabric time proportionally across the CPU cycles that run at full speed.
 static uint64_t AppletiniElapsedPhase(UINT cpuCycles, UINT elapsedCycles, UINT nativeCycles, UINT ticks, uint32_t step)
 {
@@ -623,7 +623,7 @@ static uint64_t AppletiniElapsedPhase(UINT cpuCycles, UINT elapsedCycles, UINT n
 	return g_appletiniBusFraction + (uint64_t(nativeCycles) << 32) + fastPhase;
 }
 
-// Time of a VIA register access within the current instruction. This is a
+// Time of a 6522 (VIA) register access within the current instruction. This is a
 // peek at the phase; the instruction loop advances it once on completion.
 UINT CpuGetPeripheralCycleOffset(UINT cpuCycles, bool beforeLastCycle)
 {

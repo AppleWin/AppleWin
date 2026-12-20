@@ -1,8 +1,5 @@
 #pragma once
 
-class YamlLoadHelper;
-class YamlSaveHelper;
-
 // Top-down BGRA, in guest display order.
 struct AppletiniFrame
 {
@@ -21,5 +18,5 @@ bool AppletiniColoredText();
 BYTE AppletiniTextColor();
 BYTE __stdcall AppletiniDevSel(WORD /*pc*/, WORD address, BYTE write, BYTE value, ULONG cycles);
 AppletiniFrame AppletiniDisplayFrame();
-void AppletiniDisplaySave(YamlSaveHelper &yaml);
-void AppletiniDisplayLoad(YamlLoadHelper &yaml);
+void AppletiniDisplaySave(class YamlSaveHelper &yaml);
+void AppletiniDisplayLoad(class YamlLoadHelper &yaml);

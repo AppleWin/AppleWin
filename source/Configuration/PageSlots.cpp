@@ -180,7 +180,7 @@ INT_PTR CPageSlots::DlgProcInternal(HWND hWnd, UINT message, WPARAM wparam, LPAR
 					const auto previous = drives;
 					if (DialogBox(GetFrame().g_hInstance, MAKEINTRESOURCE(IDD_APPLETINI), hWnd, DlgProcAppletini) != IDOK)
 						drives = previous;
-					InitOptions(hWnd);	// Enable/disable Aux slot UI depending on ramWorksMB setting
+					InitOptions(hWnd);	// Enable/disable Aux slot UI depending on RamWorks setting
 				}
 				else if (cardInSlot == CT_GenericHDD)
 				{
@@ -345,7 +345,7 @@ void CPageSlots::InitOptions(HWND hWnd)
 		enableOpt = false;
 	}
 
-	if (GetCardMgr().QuerySlot(SLOT7) == CT_Appletini && m_PropertySheetHelper.GetConfigNew().m_appletini.ramWorksMB != 0)
+	if (m_PropertySheetHelper.GetConfigNew().m_Slot[SLOT7] == CT_Appletini && m_PropertySheetHelper.GetConfigNew().m_appletini.ramWorksMB != 0)
 	{
 		enable = false;
 		enableOpt = false;
@@ -363,7 +363,7 @@ void CPageSlots::InitOptions(HWND hWnd)
 
 	for (int slot = SLOT1; slot < NUM_SLOTS; slot++)
 	{
-		card = GetCardMgr().QuerySlot(slot);
+		card = GetCardMgr().QuerySlot(slot);	// Correct to use GetCardMgr().QuerySlot() here, not m_PropertySheetHelper.GetConfigNew().m_Slot[slot] - because the latter may have been changed by the user but not yet applied to the CardMgr
 		if (card == CT_Uthernet || card == CT_Uthernet2)
 		{
 			m_PageConfigTfe.m_tfe_interface_name = PCapBackend::GetRegistryInterface(slot);
@@ -395,6 +395,8 @@ void CPageSlots::DlgOK(HWND hWnd)
 
 void CPageSlots::ApplyConfigAfterClose()
 {
+	// NB. OK to call GetCardMgr().QuerySlot() here, because the config has already been applied to the CardMgr by CPropertySheetHelper::ApplyNewConfigForRestart()
+
 	// Disk II card
 	for (UINT slot = SLOT0; slot < NUM_SLOTS; slot++)
 	{
@@ -590,6 +592,7 @@ bool CPageSlots::CheckFloppyPathnameInUse(const std::string& pathname, BYTE& inU
 {
 	for (UINT slot = SLOT0; slot < NUM_SLOTS; slot++)
 	{
+		// Query the existing CardMgr state, not the new config
 		if (GetCardMgr().QuerySlot(slot) == CT_Disk2)
 		{
 			Disk2InterfaceCard& card = dynamic_cast<Disk2InterfaceCard&>(GetCardMgr().GetRef(slot));
@@ -913,6 +916,7 @@ bool CPageSlots::CheckHDDPathnameInUse(const std::string& pathname, BYTE& inUseS
 {
 	for (UINT slot = SLOT0; slot < NUM_SLOTS; slot++)
 	{
+		// Query the existing CardMgr state, not the new config
 		if (HarddiskInterfaceCard::SupportsDiskImages(GetCardMgr().QuerySlot(slot)))
 		{
 			HarddiskInterfaceCard& card = dynamic_cast<HarddiskInterfaceCard&>(GetCardMgr().GetRef(slot));
