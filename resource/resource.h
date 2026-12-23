@@ -211,6 +211,9 @@
 #define ID_DISKMENU_NEW_BLANK_32MB_DISK      40023
 #define ID_DISKMENU_FORMAT_PRODOS_DISK       40024
 #define ID_DISKMENU_FORMAT_DOS33_DISK        40025
+#define ID_DISKMENU_RECENT_CLEAR             40026
+#define ID_DISKMENU_RECENT_EMPTY             40027
+#define ID_DISKMENU_RECENT_FIRST             40030	// 10 ids: 40030..40039
 
 // Next default values for new objects
 // 
@@ -218,7 +221,7 @@
 #ifndef APSTUDIO_READONLY_SYMBOLS
 #define _APS_NO_MFC                     1
 #define _APS_NEXT_RESOURCE_VALUE        173
-#define _APS_NEXT_COMMAND_VALUE         40026
+#define _APS_NEXT_COMMAND_VALUE         40040
 #define _APS_NEXT_CONTROL_VALUE         1130
 #define _APS_NEXT_SYMED_VALUE           101
 #endif

@@ -514,6 +514,12 @@ BEGIN
         MENUITEM "&Read only",                                                                  ID_DISKMENU_WRITEPROTECTION_ON
         MENUITEM "Send to &CiderPress",                                                         ID_DISKMENU_SENDTO_CIDERPRESS
         MENUITEM SEPARATOR
+        POPUP "Open recent"
+        BEGIN
+            MENUITEM "(empty)",                                                                ID_DISKMENU_RECENT_EMPTY
+        END
+        MENUITEM "Clear recent images list",                                                    ID_DISKMENU_RECENT_CLEAR
+        MENUITEM SEPARATOR
         MENUITEM "New &ProDOS 5.25\x22 \x28140 KB\x29 disk image... \x28Standard 35 Track\x29", ID_DISKMENU_NEW_PRODOS_140K_DISK
         MENUITEM "New ProDOS 5.25\x22 \x28160 KB\x29 disk image... \x28Extended 40 Track\x29",  ID_DISKMENU_NEW_PRODOS_160K_DISK
         MENUITEM "New ProDOS 3.5\x22 \x28800 KB\x29 disk image...",                             ID_DISKMENU_NEW_PRODOS_800K_DISK
