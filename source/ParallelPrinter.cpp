@@ -138,7 +138,7 @@ BYTE __stdcall ParallelPrinterCard::IOWrite(WORD, WORD address, BYTE, BYTE value
 	if ((address & 0xF) != 0)
 		return 0;
 
-	BYTE c = value & 0x7F;
+	BYTE c = card->m_b8BitData ? value : (value & 0x7F);
 
 	if (IsPravets(GetApple2Type()))
 	{
@@ -198,6 +198,9 @@ void ParallelPrinterCard::GetRegistryConfig()
 	if (RegLoadString(regSection.c_str(), REGVALUE_PRINTER_FILENAME, true, szFilename, MAX_PATH, ""))
 		SetFilename(szFilename);
 
+	if (RegLoadValue(regSection.c_str(), REGVALUE_PRINTER_8BIT_DATA, true, &dwTmp))
+		Set8BitData(dwTmp != 0);
+
 	if (RegLoadValue(regSection.c_str(), REGVALUE_PRINTER_IDLE_LIMIT, true, &dwTmp))
 		SetIdleLimit(dwTmp);
 }
@@ -211,6 +214,7 @@ void ParallelPrinterCard::SetRegistryConfig()
 	RegSaveValue(regSection.c_str(), REGVALUE_PRINTER_APPEND, true, GetPrinterAppend());
 	RegSaveString(regSection.c_str(), REGVALUE_PRINTER_FILENAME, true, GetFilename());
 	RegSaveValue(regSection.c_str(), REGVALUE_PRINTER_IDLE_LIMIT, true, GetIdleLimit());
+	RegSaveValue(regSection.c_str(), REGVALUE_PRINTER_8BIT_DATA, true, Get8BitData());
 }
 
 //===========================================================================
@@ -224,6 +228,7 @@ void ParallelPrinterCard::SetRegistryConfig()
 #define SS_YAML_KEY_FILTERUNPRINTABLE "Filter Unprintable"
 #define SS_YAML_KEY_APPEND "Printer Append"
 #define SS_YAML_KEY_DUMPTOREALPRINTER "Enable Dump To Real Printer"
+#define SS_YAML_KEY_8BITDATA "8-bit Data"
 
 const std::string& ParallelPrinterCard::GetSnapshotCardName()
 {
@@ -233,7 +238,9 @@ const std::string& ParallelPrinterCard::GetSnapshotCardName()
 
 void ParallelPrinterCard::SaveSnapshot(class YamlSaveHelper& yamlSaveHelper)
 {
-	YamlSaveHelper::Slot slot(yamlSaveHelper, ParallelPrinterCard::GetSnapshotCardName(), m_slot, 1);
+	// Unit version history:
+	// 2: Added: 8-bit Data (GH#197)
+	YamlSaveHelper::Slot slot(yamlSaveHelper, ParallelPrinterCard::GetSnapshotCardName(), m_slot, 2);
 
 	YamlSaveHelper::Label state(yamlSaveHelper, "%s:\n", SS_YAML_KEY_STATE);
 	yamlSaveHelper.SaveUint(SS_YAML_KEY_INACTIVITY, m_inactivity);
@@ -245,11 +252,12 @@ void ParallelPrinterCard::SaveSnapshot(class YamlSaveHelper& yamlSaveHelper)
 	yamlSaveHelper.SaveBool(SS_YAML_KEY_FILTERUNPRINTABLE, m_bFilterUnprintable);
 	yamlSaveHelper.SaveBool(SS_YAML_KEY_APPEND, m_bPrinterAppend);
 	yamlSaveHelper.SaveBool(SS_YAML_KEY_DUMPTOREALPRINTER, m_bEnableDumpToRealPrinter);
+	yamlSaveHelper.SaveBool(SS_YAML_KEY_8BITDATA, m_b8BitData);
 }
 
 bool ParallelPrinterCard::LoadSnapshot(class YamlLoadHelper& yamlLoadHelper, UINT version)
 {
-	if (version != 1)
+	if (version < 1 || version > 2)
 		Card::ThrowErrorInvalidVersion(CT_GenericPrinter, version);
 
 	m_inactivity				= yamlLoadHelper.LoadUint(SS_YAML_KEY_INACTIVITY);
@@ -273,6 +281,7 @@ bool ParallelPrinterCard::LoadSnapshot(class YamlLoadHelper& yamlLoadHelper, UIN
 	m_bConvertEncoding			= yamlLoadHelper.LoadBool(SS_YAML_KEY_CONVERTENCODING);
 	m_bFilterUnprintable		= yamlLoadHelper.LoadBool(SS_YAML_KEY_FILTERUNPRINTABLE);
 	m_bEnableDumpToRealPrinter	= yamlLoadHelper.LoadBool(SS_YAML_KEY_DUMPTOREALPRINTER);
+	m_b8BitData					= (version >= 2) ? yamlLoadHelper.LoadBool(SS_YAML_KEY_8BITDATA) : false;
 
 	return true;
 }

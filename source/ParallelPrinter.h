@@ -37,7 +37,8 @@ public:
 			m_bDumpToPrinter == other.m_bDumpToPrinter &&
 			m_bConvertEncoding == other.m_bConvertEncoding &&
 			m_bFilterUnprintable == other.m_bFilterUnprintable &&
-			m_bPrinterAppend == other.m_bPrinterAppend;
+			m_bPrinterAppend == other.m_bPrinterAppend &&
+			m_b8BitData == other.m_b8BitData;
 	}
 
 	bool operator!= (const ParallelPrinterCard& other) const
@@ -57,6 +58,8 @@ public:
 	void SetFilterUnprintable(bool value) { m_bFilterUnprintable = value; }
 	bool GetPrinterAppend() { return m_bPrinterAppend; }
 	void SetPrinterAppend(bool value) { m_bPrinterAppend = value; }
+	bool Get8BitData() { return m_b8BitData; }
+	void Set8BitData(bool value) { m_b8BitData = value; }
 	bool GetEnableDumpToRealPrinter() { return m_bEnableDumpToRealPrinter; }
 	void SetEnableDumpToRealPrinter(bool value) { m_bEnableDumpToRealPrinter = value; }	// Set by cmd-line only
 
@@ -67,6 +70,7 @@ public:
 		m_bConvertEncoding = false;
 		m_bFilterUnprintable = false;
 		m_bPrinterAppend = false;
+		m_b8BitData = false;
 		m_bEnableDumpToRealPrinter = false;
 	}
 
@@ -86,5 +90,6 @@ private:
 	bool m_bConvertEncoding;
 	bool m_bFilterUnprintable;
 	bool m_bPrinterAppend;
+	bool m_b8BitData;	// Keep bit 7 of each byte (GH#197)
 	bool m_bEnableDumpToRealPrinter;	// Set by cmd-line: -printer-real
 };
