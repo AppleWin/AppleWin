@@ -219,6 +219,10 @@ void Disk2InterfaceCard::LoadLastDiskImage(const int drive)
 			NotifyInvalidImage(drive, pathname, error);
 			EjectDisk(drive);
 		}
+		else if (m_slot == SLOT6)
+		{
+			AddRecentDisk(drive, DiskGetFullPathName(drive));	// the disk left in the drive last time
+		}
 	}
 }
 
@@ -823,6 +827,89 @@ void Disk2InterfaceCard::GetLightStatus(Disk_Status_e *pDisk1Status, Disk_Status
 
 //===========================================================================
 
+// Recent disk images: one registry value per drive, paths separated by '|' (not valid in a path)
+
+static std::string RecentDisksKey(const int drive)
+{
+	return (drive == DRIVE_1) ? "Recent Disks 1" : "Recent Disks 2";
+}
+
+static void SaveRecentDiskList(const int drive, const std::vector<std::string>& list)
+{
+	std::string value;
+	for (size_t i = 0; i < list.size(); i++)
+	{
+		if (i)
+			value += "|";
+		value += list[i];
+	}
+	RegSaveString(REG_PREFS, RecentDisksKey(drive).c_str(), true, value);
+}
+
+std::vector<std::string> Disk2InterfaceCard::GetRecentDisks(const int drive)
+{
+	std::vector<std::string> list;
+	const uint32_t size = (uint32_t)((MAX_PATH + 1) * kMaxRecentDisks);
+	std::vector<char> buffer(size, 0);
+	if (!RegLoadString(REG_PREFS, RecentDisksKey(drive).c_str(), true, buffer.data(), size, ""))
+		return list;
+
+	const std::string value(buffer.data());
+	size_t start = 0;
+	while (start < value.size() && list.size() < kMaxRecentDisks)
+	{
+		size_t end = value.find('|', start);
+		if (end == std::string::npos)
+			end = value.size();
+		if (end > start)
+			list.push_back(value.substr(start, end - start));
+		start = end + 1;
+	}
+	return list;
+}
+
+void Disk2InterfaceCard::AddRecentDisk(const int drive, const std::string& pathname)
+{
+	if (pathname.empty())
+		return;
+
+	std::vector<std::string> list = GetRecentDisks(drive);
+	for (size_t i = 0; i < list.size(); i++)
+	{
+		if (_stricmp(list[i].c_str(), pathname.c_str()) == 0)
+		{
+			list.erase(list.begin() + i);
+			break;
+		}
+	}
+	list.insert(list.begin(), pathname);
+	if (list.size() > kMaxRecentDisks)
+		list.resize(kMaxRecentDisks);
+
+	SaveRecentDiskList(drive, list);
+}
+
+void Disk2InterfaceCard::RemoveRecentDisk(const int drive, const std::string& pathname)
+{
+	std::vector<std::string> list = GetRecentDisks(drive);
+	for (size_t i = 0; i < list.size(); i++)
+	{
+		if (_stricmp(list[i].c_str(), pathname.c_str()) == 0)
+		{
+			list.erase(list.begin() + i);
+			SaveRecentDiskList(drive, list);
+			return;
+		}
+	}
+}
+
+void Disk2InterfaceCard::ClearRecentDisks(const int drive)
+{
+	SaveRecentDiskList(drive, std::vector<std::string>());
+}
+
+//===========================================================================
+
 // Pre: pathname likely to include path (but can also just be filename)
 ImageError_e Disk2InterfaceCard::InsertDisk(const int drive, const std::string& pathname, const bool bForceWriteProtected, const bool bCreateIfNecessary)
 {
@@ -896,7 +983,10 @@ ImageError_e Disk2InterfaceCard::InsertDisk(const int drive, const std::string& 
 	}
 
 	SaveLastDiskImage(drive);
-	
+
+	if (Error == eIMAGE_ERROR_NONE && m_saveDiskImage && m_slot == SLOT6)
+		AddRecentDisk(drive, DiskGetFullPathName(drive));
+
 	return Error;
 }
 
