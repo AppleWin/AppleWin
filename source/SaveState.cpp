@@ -193,11 +193,15 @@ void Snapshot_UpdatePath()
 	std::string defaultPath;
 	Snapshot_GetDefaultFilenameAndPath(defaultFilename, defaultPath);
 
-	if (defaultPath.empty() || g_strSaveStatePath == defaultPath)
+	if (defaultPath.empty())
 		return;
 
 	if (!defaultFilename.empty())
 		defaultFilename += ".aws.yaml";
+
+	// GH#1540: also update when a different image from the same folder is inserted
+	if (g_strSaveStatePath == defaultPath && g_strSaveStateFilename == defaultFilename)
+		return;
 
 	Snapshot_SetFilename(defaultFilename, defaultPath);
 }
