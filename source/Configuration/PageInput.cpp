@@ -131,7 +131,7 @@ INT_PTR CPageInput::DlgProcInternal(HWND hWnd, UINT message, WPARAM wparam, LPAR
 			if (HIWORD(wparam) == CBN_SELCHANGE)
 			{
 				uint32_t newJoyType = (uint32_t)SendDlgItemMessage(hWnd, IDC_JOYSTICK1, CB_GETCURSEL, 0, 0);
-				m_PropertySheetHelper.GetConfigNew().m_joystickType[JN_JOYSTICK1] = m_nJoy0ChoiceTranlationTbl[newJoyType];
+				m_PropertySheetHelper.GetConfigNew().m_joystickType[JN_JOYSTICK1] = m_nJoy1ChoiceTranlationTbl[newJoyType];
 				InitOptions(hWnd);
 			}
 			break;
@@ -237,16 +237,17 @@ void CPageInput::ApplyConfigAfterClose()
 {
 	HWND hWnd = GetFrame().g_hFrameWindow;
 
+	// NB. m_joystickType[] is already a J0C_xxx/J1C_xxx value (not a combo box index), so don't translate it again (GH#1528)
 	uint32_t newJoyType0 = m_PropertySheetHelper.GetConfigNew().m_joystickType[JN_JOYSTICK0];
 	if (newJoyType0 >= J0C_MAX) newJoyType0 = J0C_DISABLED;	// GH#434
-	if (m_nJoy0ChoiceTranlationTbl[newJoyType0] < 0) newJoyType0 = J0C_DISABLED;	// eg. was Mouse, then Mouse card inserted
-	if (JoySetEmulationType(hWnd, m_nJoy0ChoiceTranlationTbl[newJoyType0], JN_JOYSTICK0, IsMouseCardInAnySlot()))
+	if (newJoyType0 == J0C_MOUSE && IsMouseCardInAnySlot()) newJoyType0 = J0C_DISABLED;	// eg. was Mouse, then Mouse card inserted
+	if (JoySetEmulationType(hWnd, newJoyType0, JN_JOYSTICK0, IsMouseCardInAnySlot()))
 		REGSAVE(REGVALUE_JOYSTICK0_EMU_TYPE, JoyGetJoyType(JN_JOYSTICK0));
 
 	uint32_t newJoyType1 = m_PropertySheetHelper.GetConfigNew().m_joystickType[JN_JOYSTICK1];
 	if (newJoyType1 >= J1C_MAX) newJoyType1 = J1C_DISABLED;	// GH#434
-	if (m_nJoy1ChoiceTranlationTbl[newJoyType1] < 0) newJoyType1 = J1C_DISABLED;	// eg. was Mouse, then Mouse card inserted
-	if (JoySetEmulationType(hWnd, m_nJoy1ChoiceTranlationTbl[newJoyType1], JN_JOYSTICK1, IsMouseCardInAnySlot()))
+	if (newJoyType1 == J1C_MOUSE && IsMouseCardInAnySlot()) newJoyType1 = J1C_DISABLED;	// eg. was Mouse, then Mouse card inserted
+	if (JoySetEmulationType(hWnd, newJoyType1, JN_JOYSTICK1, IsMouseCardInAnySlot()))
 		REGSAVE(REGVALUE_JOYSTICK1_EMU_TYPE, JoyGetJoyType(JN_JOYSTICK1));
 
 	JoySetTrim(m_PropertySheetHelper.GetConfigNew().m_pdlXTrim, true);
@@ -334,24 +335,17 @@ void CPageInput::InitJoystickChoices(HWND hWnd, const int joyNum)
 	const uint32_t joyType = m_PropertySheetHelper.GetConfigNew().m_joystickType[joyNum];
 	const uint32_t otherJoyType = m_PropertySheetHelper.GetConfigNew().m_joystickType[joyNum == JN_JOYSTICK0 ? JN_JOYSTICK1 : JN_JOYSTICK0];
 
-	int removedItemCompensation = 0;
 	for (UINT i=nJC_KEYBD_CURSORS; i<nJC_MAX; i++)
 	{
 		if ( ( (i == nJC_KEYBD_CURSORS) || (i == nJC_KEYBD_NUMPAD) ) &&
 			( (otherJoyType == nJC_KEYBD_CURSORS) || (otherJoyType == nJC_KEYBD_NUMPAD) )
 		  )
 		{
-			if (i <= joyType)
-				removedItemCompensation++;
 			continue;
 		}
 
 		if (i == nJC_MOUSE && bHasMouseCard)
-		{
-			if (i <= joyType)
-				removedItemCompensation++;
 			continue;
-		}
 
 		if (otherJoyType != i)
 		{
@@ -363,8 +357,16 @@ void CPageInput::InitJoystickChoices(HWND hWnd, const int joyNum)
 
 	*pszMem = 0x00;	// Doubly null terminated
 
+	// Find the combo box index for the current joystick type (GH#1528)
+	int currentChoice = 0;	// Default to "Disabled", eg. was Mouse, then Mouse card inserted
+	for (int i=0; i<nIdx; i++)
+	{
+		if (pnJoyTranslationTbl[i] == (int)joyType)
+			currentChoice = i;
+	}
+
 	const int nIdcValue = joyNum == JN_JOYSTICK0 ? IDC_JOYSTICK0 : IDC_JOYSTICK1;
-	m_PropertySheetHelper.FillComboBox(hWnd, nIdcValue, pnzJoystickChoices, joyType - removedItemCompensation);
+	m_PropertySheetHelper.FillComboBox(hWnd, nIdcValue, pnzJoystickChoices, currentChoice);
 }
 
 bool CPageInput::IsMouseCardInAnySlot()
