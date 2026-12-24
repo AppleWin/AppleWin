@@ -57,13 +57,13 @@ public:
 
     // F1.3.11 memory_api.c reserves logical $FF. The 8 MB API also
     // reserves $7F, although the CPU bank register accepts that value.
-    void set_ramworks_16mb(bool enabled) { max_aux_bank_ = enabled ? 254 : 126; }
+    void set_ramworks_16mb(bool enabled) { m_max_aux_bank = enabled ? 254 : 126; }
 
     void reset_results() {
-        last_error_ = OK;
-        last_completed_descriptors_ = 0;
-        last_completed_bytes_ = 0;
-        last_elapsed_us_ = 0;
+        m_last_error = OK;
+        m_last_completed_descriptors = 0;
+        m_last_completed_bytes = 0;
+        m_last_elapsed_us = 0;
     }
 
     static bool available(Memory memory) {
@@ -80,14 +80,14 @@ public:
         put16(out + 8, FEATURES);
         put16(out + 10, MIN_ADDR);
         put16(out + 12, static_cast<uint16_t>(LIMIT_ADDR));
-        out[14] = max_aux_bank_;
+        out[14] = m_max_aux_bank;
         out[15] = available(memory) ? 1 : 0;
         put32(out + 16, micros());
         put16(out + 20, DMA_CHUNK);
-        out[22] = last_error_;
-        out[23] = last_completed_descriptors_;
-        put32(out + 24, last_elapsed_us_);
-        put32(out + 28, last_completed_bytes_);
+        out[22] = m_last_error;
+        out[23] = m_last_completed_descriptors;
+        put32(out + 24, m_last_elapsed_us);
+        put32(out + 28, m_last_completed_bytes);
     }
 
     /* payload starts at "AMEM", after the CONTROL list's length word;
@@ -98,8 +98,8 @@ public:
         const uint32_t started = micros();
         reset_results();
         const uint8_t error = run(payload, length, memory);
-        last_error_ = error;
-        last_elapsed_us_ = micros() - started;
+        m_last_error = error;
+        m_last_elapsed_us = micros() - started;
         return error;
     }
 
@@ -119,9 +119,9 @@ public:
         return execute(frame + 12, length - 12, memory);
     }
 
-    uint8_t last_error() const { return last_error_; }
-    uint8_t last_completed_descriptors() const { return last_completed_descriptors_; }
-    uint32_t last_completed_bytes() const { return last_completed_bytes_; }
+    uint8_t last_error() const { return m_last_error; }
+    uint8_t last_completed_descriptors() const { return m_last_completed_descriptors; }
+    uint32_t last_completed_bytes() const { return m_last_completed_bytes; }
 
 private:
     friend class AppletiniCard; // Serialize the last CONTROL results in a snapshot.
@@ -140,11 +140,11 @@ private:
         Endpoint destination;
     };
 
-    uint8_t max_aux_bank_ = 126;
-    uint8_t last_error_ = OK;
-    uint8_t last_completed_descriptors_ = 0;
-    uint32_t last_completed_bytes_ = 0;
-    uint32_t last_elapsed_us_ = 0;
+    uint8_t m_max_aux_bank = 126;
+    uint8_t m_last_error = OK;
+    uint8_t m_last_completed_descriptors = 0;
+    uint32_t m_last_completed_bytes = 0;
+    uint32_t m_last_elapsed_us = 0;
 
     static uint16_t get16(const uint8_t *p) {
         return static_cast<uint16_t>(p[0] | (p[1] << 8));
@@ -177,7 +177,7 @@ private:
         e.address = get16(p + 2);
         if (e.space > SPACE_AUX ||
             (e.space == SPACE_MAIN && e.bank != 0) ||
-            (e.space == SPACE_AUX && e.bank > max_aux_bank_)) {
+            (e.space == SPACE_AUX && e.bank > m_max_aux_bank)) {
             return RANGE;
         }
         if (length == 0 || e.address < MIN_ADDR ||
@@ -280,8 +280,8 @@ private:
         for (uint8_t i = 0; i < count; ++i) {
             const Descriptor &d = list[i];
             transfer(memory, d);
-            last_completed_bytes_ += d.length;
-            last_completed_descriptors_++;
+            m_last_completed_bytes += d.length;
+            m_last_completed_descriptors++;
         }
         return OK;
     }

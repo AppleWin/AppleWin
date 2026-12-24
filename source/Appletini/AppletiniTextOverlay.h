@@ -40,7 +40,7 @@ public:
     void frame_boundary();
     Frame frame(bool shr_canvas, uint64_t cycle, uint64_t milliseconds);
     uint8_t status() const;
-    bool capturing() const { return armed_ || busy_; }
+    bool capturing() const { return m_armed || m_busy; }
     std::vector<uint8_t> save() const;
     void load(const std::vector<uint8_t>& data);
 
@@ -63,25 +63,25 @@ private:
     void command(uint8_t value, uint64_t cycle);
     void rasterize(bool blink_on);
 
-    Config staged_, preparing_, armed_config_, active_;
-    std::array<std::vector<uint8_t>, 2> shadow_;
-    std::vector<uint32_t> pixels_;
-    uint8_t index_ = 0;
-    uint8_t cursor_x_ = 0;
-    uint8_t cursor_y_ = 0;
-    uint8_t cursor_control_ = 0;
-    uint8_t armed_slot_ = 0;
-    uint8_t active_slot_ = 0;
-    bool busy_ = false;
-    bool stale_ = false;
-    bool error_ = false;
-    bool armed_ = false;
-    bool visible_ = false;
-    bool dirty_ = true;
-    bool blink_on_ = true;
-    int width_ = 1120;
-    int height_ = 768;
-    Pending pending_ = Pending::None;
-    uint64_t arm_ready_cycle_ = 0;
-    uint64_t generation_ = 0;
+    Config m_staged, m_preparing, m_armed_config, m_active;
+    std::array<std::vector<uint8_t>, 2> m_shadow;
+    std::vector<uint32_t> m_pixels;
+    uint8_t m_index = 0;
+    uint8_t m_cursor_x = 0;
+    uint8_t m_cursor_y = 0;
+    uint8_t m_cursor_control = 0;
+    uint8_t m_armed_slot = 0;
+    uint8_t m_active_slot = 0;
+    bool m_busy = false;
+    bool m_stale = false;
+    bool m_error = false;
+    bool m_armed = false;
+    bool m_visible = false;
+    bool m_dirty = true;
+    bool m_blink_on = true;
+    int m_width = 1120;
+    int m_height = 768;
+    Pending m_pending = Pending::None;
+    uint64_t m_arm_ready_cycle = 0;
+    uint64_t m_generation = 0;
 };

@@ -104,7 +104,7 @@ AppletiniCard::AppletiniCard(UINT slot)
 	m_settings.ramWorksMB = value ? 8 : 0;
 	if (RegLoadValue(section.c_str(), kRamWorksSizeKey, true, &value) && IsValidRamWorksSize(value))
 		m_settings.ramWorksMB = value;
-	m_port.amem_.set_ramworks_16mb(m_settings.ramWorksMB == 16);
+	m_port.m_amem.set_ramworks_16mb(m_settings.ramWorksMB == 16);
 	RegLoadValue(section.c_str(), kRamDiskKey, true, &value, 0);
 	m_settings.ram32 = value != 0;
 	m_port.enable_ramdisk(m_settings.ram32);
@@ -125,7 +125,7 @@ void AppletiniCard::ApplySettings(const AppletiniSettings& settings)
 {
 	const bool clockChanged = m_settings.clockHz != settings.clockHz || m_settings.ignoreC074 != settings.ignoreC074;
 	m_settings = settings;
-	m_port.amem_.set_ramworks_16mb(settings.ramWorksMB == 16);
+	m_port.m_amem.set_ramworks_16mb(settings.ramWorksMB == 16);
 	m_port.enable_ramdisk(settings.ram32);
 	if (clockChanged)
 		ApplyClock();
@@ -234,17 +234,17 @@ constexpr const char kNewVideoKey[] = "New Video";
 
 void AppletiniCard::SaveRamDisk(YamlSaveHelper& yaml)
 {
-	yaml.SaveBool("RAM32 Enabled", m_port.ram_enabled_);
+	yaml.SaveBool("RAM32 Enabled", m_port.m_m_ramenabled);
 	const int unit = m_port.ramdisk_unit();
 	yaml.SaveInt("RAM32 Unit", unit);
 	if (unit < 0)
 		return;
 
 	// SaveMemory uses 16-bit offsets. Store only nonzero 64 KiB banks.
-	for (size_t offset = 0; offset < m_port.ram_.size(); offset += kRamBankSize)
+	for (size_t offset = 0; offset < m_port.m_ram.size(); offset += kRamBankSize)
 	{
-		BYTE* data = m_port.ram_.data() + offset;
-		const UINT length = static_cast<UINT>((std::min)(size_t{kRamBankSize}, m_port.ram_.size() - offset));
+		BYTE* data = m_port.m_ram.data() + offset;
+		const UINT length = static_cast<UINT>((std::min)(size_t{kRamBankSize}, m_port.m_ram.size() - offset));
 		if (std::any_of(data, data + length, [](BYTE value) { return value != 0; }))
 		{
 			YamlSaveHelper::Label bank(yaml, "RAM32 Bank %u:\n", static_cast<UINT>(offset / kRamBankSize));
@@ -260,16 +260,16 @@ void AppletiniCard::LoadRamDisk(YamlLoadHelper& yaml)
 	const int unit = yaml.LoadInt("RAM32 Unit");
 	if (unit == -1)
 		return;
-	if (!m_port.ram_enabled_ || unit < 0 || unit >= AppletiniSmartPort::max_units || DescribeUnit(static_cast<BYTE>(unit)).present)
+	if (!m_port.m_m_ramenabled || unit < 0 || unit >= AppletiniSmartPort::max_units || DescribeUnit(static_cast<BYTE>(unit)).present)
 		throw std::runtime_error("Invalid RAM32 unit in Appletini snapshot");
-	m_port.ram_unit_ = unit;
-	m_port.ram_.resize(size_t{AppletiniSmartPort::ram_blocks} * HD_BLOCK_SIZE);
-	for (size_t offset = 0; offset < m_port.ram_.size(); offset += kRamBankSize)
+	m_port.m_ramunit = unit;
+	m_port.m_ram.resize(size_t{AppletiniSmartPort::m_ramblocks} * HD_BLOCK_SIZE);
+	for (size_t offset = 0; offset < m_port.m_ram.size(); offset += kRamBankSize)
 	{
 		if (yaml.GetSubMap("RAM32 Bank " + std::to_string(offset / kRamBankSize)))
 		{
-			const size_t length = (std::min)(size_t{kRamBankSize}, m_port.ram_.size() - offset);
-			yaml.LoadMemory(m_port.ram_.data() + offset, length);
+			const size_t length = (std::min)(size_t{kRamBankSize}, m_port.m_ram.size() - offset);
+			yaml.LoadMemory(m_port.m_ram.data() + offset, length);
 			yaml.PopMap();
 		}
 	}
@@ -279,9 +279,9 @@ void AppletiniCard::SaveSnapshot(YamlSaveHelper& yaml)
 {
 	YamlSaveHelper::Slot slot(yaml, GetSnapshotCardName(), m_slot, kSnapshotVersion);
 	YamlSaveHelper::Label state(yaml, "%s:\n", SS_YAML_KEY_STATE);
-	yaml.SaveBool("Ready", m_port.ready_);
-	SaveFifo(yaml, "Command FIFO", m_port.command_);
-	SaveFifo(yaml, "Response FIFO", m_port.response_);
+	yaml.SaveBool("Ready", m_port.m_ready);
+	SaveFifo(yaml, "Command FIFO", m_port.m_command);
+	SaveFifo(yaml, "Response FIFO", m_port.m_response);
 	for (UINT drive = 0; drive < NUM_HARDDISKS; ++drive)
 	{
 		const auto& image = GetDrive(drive);
@@ -295,12 +295,12 @@ void AppletiniCard::SaveSnapshot(YamlSaveHelper& yaml)
 	yaml.SaveBool("Ignore C074", m_settings.ignoreC074);
 	yaml.SaveUint("RamWorks MB", m_settings.ramWorksMB);
 	yaml.SaveHexUint8("Speed Control", m_speedControl);
-	yaml.SaveUint("Preflight Family", m_port.preflight_family_);
-	SaveFifo(yaml, "Preflight Prefix", m_port.preflight_prefix_);
-	yaml.SaveUint("AMEM Last Error", m_port.amem_.last_error_);
-	yaml.SaveUint("AMEM Completed Descriptors", m_port.amem_.last_completed_descriptors_);
-	yaml.SaveUint("AMEM Completed Bytes", m_port.amem_.last_completed_bytes_);
-	yaml.SaveUint("AMEM Elapsed Microseconds", m_port.amem_.last_elapsed_us_);
+	yaml.SaveUint("Preflight Family", m_port.m_preflight_family);
+	SaveFifo(yaml, "Preflight Prefix", m_port.m_preflight_prefix);
+	yaml.SaveUint("AMEM Last Error", m_port.m_amem.m_last_error);
+	yaml.SaveUint("AMEM Completed Descriptors", m_port.m_amem.m_last_completed_descriptors);
+	yaml.SaveUint("AMEM Completed Bytes", m_port.m_amem.m_last_completed_bytes);
+	yaml.SaveUint("AMEM Elapsed Microseconds", m_port.m_amem.m_last_elapsed_us);
 
 	CpuAppletiniSaveSnapshot(yaml);
 
@@ -317,9 +317,9 @@ bool AppletiniCard::LoadSnapshot(YamlLoadHelper& yaml, UINT version)
 	if (version < 1 || version > kSnapshotVersion)
 		ThrowErrorInvalidVersion(version);
 	m_port.reset();
-	m_port.ready_ = yaml.LoadBool("Ready");
-	LoadFifo(yaml, "Command FIFO", m_port.command_);
-	LoadFifo(yaml, "Response FIFO", m_port.response_);
+	m_port.m_ready = yaml.LoadBool("Ready");
+	LoadFifo(yaml, "Command FIFO", m_port.m_command);
+	LoadFifo(yaml, "Response FIFO", m_port.m_response);
 	for (UINT drive = 0; drive < NUM_HARDDISKS; ++drive)
 		Unplug(drive);
 	for (UINT drive = 0; drive < NUM_HARDDISKS; ++drive)
@@ -345,20 +345,20 @@ bool AppletiniCard::LoadSnapshot(YamlLoadHelper& yaml, UINT version)
 	if (!IsValidClock(m_settings.clockHz) || control > 3)
 		throw std::runtime_error("Invalid Appletini clock setting");
 	m_speedControl = static_cast<BYTE>(control);
-	m_port.amem_.set_ramworks_16mb(m_settings.ramWorksMB == 16);
+	m_port.m_amem.set_ramworks_16mb(m_settings.ramWorksMB == 16);
 	ApplyClock();
 
 	const UINT family = yaml.LoadUint("Preflight Family");
-	LoadFifo(yaml, "Preflight Prefix", m_port.preflight_prefix_);
-	const size_t length = m_port.preflight_prefix_.size();
+	LoadFifo(yaml, "Preflight Prefix", m_port.m_preflight_prefix);
+	const size_t length = m_port.m_preflight_prefix.size();
 	if (family > 2 || length != (family == 1 ? 6u : (family == 2 ? 10u : 0u)) ||
-		(length && m_port.preflight_prefix_.front() != 2))
+		(length && m_port.m_preflight_prefix.front() != 2))
 		throw std::runtime_error("Invalid Appletini write preflight");
-	m_port.preflight_family_ = static_cast<BYTE>(family);
-	m_port.amem_.last_error_ = static_cast<BYTE>(yaml.LoadUint("AMEM Last Error"));
-	m_port.amem_.last_completed_descriptors_ = static_cast<BYTE>(yaml.LoadUint("AMEM Completed Descriptors"));
-	m_port.amem_.last_completed_bytes_ = yaml.LoadUint("AMEM Completed Bytes");
-	m_port.amem_.last_elapsed_us_ = yaml.LoadUint("AMEM Elapsed Microseconds");
+	m_port.m_preflight_family = static_cast<BYTE>(family);
+	m_port.m_amem.m_last_error = static_cast<BYTE>(yaml.LoadUint("AMEM Last Error"));
+	m_port.m_amem.m_last_completed_descriptors = static_cast<BYTE>(yaml.LoadUint("AMEM Completed Descriptors"));
+	m_port.m_amem.m_last_completed_bytes = yaml.LoadUint("AMEM Completed Bytes");
+	m_port.m_amem.m_last_elapsed_us = yaml.LoadUint("AMEM Elapsed Microseconds");
 
 	CpuAppletiniLoadSnapshot(yaml);
 
