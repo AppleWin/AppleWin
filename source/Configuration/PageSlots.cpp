@@ -771,6 +771,8 @@ INT_PTR CALLBACK CPageSlots::DlgProcAppletini(HWND hWnd, UINT message, WPARAM wp
 			CheckDlgButton(hWnd, IDC_APPLETINI_IGNORE_C074, settings.ignoreC074 ? BST_CHECKED : BST_UNCHECKED);
 			ms_this->m_PropertySheetHelper.FillComboBox(hWnd, IDC_APPLETINI_RAMWORKS,
 				"Disabled\0" "8 MB\0" "16 MB\0", settings.ramWorksMB / 8);
+			if (IsApple2PlusOrClone(config.m_Apple2Type))
+				EnableWindow(GetDlgItem(hWnd, IDC_APPLETINI_RAMWORKS), FALSE);
 			CheckDlgButton(hWnd, IDC_APPLETINI_RAM32, settings.ram32 ? BST_CHECKED : BST_UNCHECKED);
 			return TRUE;
 		}
