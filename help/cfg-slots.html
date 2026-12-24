@@ -241,7 +241,7 @@ Emulates a card for CP/M support, complete with full Z80 emulation.<br>
 <strong>Appletini ONE:</strong><br>
 Only supported in slot 7.<br>
 This is a multi-function, multi-virtual card peripheral card.
-It acts as a SmartPort hard disk controller, a cycle-accurate enhanced video display adaptor (eg. SHR like VidHD for Total Replay), a RamWorks auxiliary memory card and CPU accelerator.<br>
+It acts as a SmartPort hard disk controller, a cycle-accurate enhanced video display adaptor and CPU accelerator. And for the Apple //e: extended aux video modes and a RamWorks auxiliary memory card.<br>
 See <a target="_blank" href="https://appletini.org/">Appletini ONE</a> for complete documentation.<br>
 <br>
 Open the card's slot 7 options and choose <b>SmartPort disk images...</b> to mount an HDV as unit 1.
@@ -261,7 +261,14 @@ The enhanced video modes supported are: SHR, the extended SHR4 family (including
 <br>
 The APIs supported are: Text Overlay (VT100) (co-exists with SmartPort), Copy/fill API 1.0 (via SmartPort unit 0, selector $80).<br>
 <br>
-NB. AppleWin's emulation of Appletini ONE doesn't replicate virtual cards that AppleWin already provides (Disk II, Phasor, SSC, Uthernet II, Z80 card, 4Play & SNES MAX). And AppleWin's emulation of Appletini ONE doesn't support: selectable slot 5 coprocessor (PCPI-compatible Z80 Appli-Card, 640 KB ALF AD8088 Plus or PC Transporter), SuperSprite graphics, programmable character glyph API ($81), SmartPort HTTP/JSON/download services ($82-$87) and ONEWWW browser service ($88), integrated ImageWriter II printer emulation, SuperDuperDisplay.<br>
+Limitations:<br>
+<ul>
+  <li>Appletini HDC compared to the standard AppleWin HDC: can't use the Open-Apple key to instead boot from floppy (skipping the HDD image-boot); the HDC firmware is SmartPort-only.</li>
+  <li>Appletini SHR compared to a VidHD card: SHR only works with Apple //e models.</li>
+  <li>When used in an Apple //e (original): The HDC is SmartPort-only firmware, so doesn't auto-boot the hard disk image.</li>
+  <li>When used in an Apple II/II Plus: The HDC is SmartPort-only firmware, so doesn't auto-boot the hard disk image. No auxiliary slot (so no RamWorks or SHR/DHRi).</li>
+</ul>
+NB. AppleWin's emulation of Appletini ONE doesn't replicate virtual cards that AppleWin already provides (Disk II, Phasor, SSC, Uthernet II, Z80 card, 4Play & SNES MAX). And AppleWin's emulation of Appletini ONE doesn't support: selectable slot 5 coprocessor (PCPI-compatible Z80 Appli-Card, 640 KB ALF AD8088 Plus or PC Transporter), SuperSprite graphics, programmable character glyph API ($81), SmartPort HTTP/JSON/download services ($82-$87) and ONEWWW browser service ($88), integrated ImageWriter II printer emulation, SuperDuperDisplay and doesn't promote the host Apple II/II Plus/original //e to an enhanced //e.<br>
 <br>
 </body>
 </html>
