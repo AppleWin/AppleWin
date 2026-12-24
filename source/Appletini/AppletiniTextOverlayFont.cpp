@@ -1,5 +1,5 @@
-// Ported from hasseily/gssquared 7d69f2fd, Appletini ONE F1.0.8.
 // SPDX-License-Identifier: OFL-1.1
+// Ported from hasseily/gssquared 7d69f2fd, Appletini ONE F1.0.8.
 #include "StdAfx.h"
 
 /* Fixed glyphs from Appletini ONE F1.0.8 (c5044416), generated upstream by

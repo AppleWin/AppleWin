@@ -1,5 +1,5 @@
-// Ported from hasseily/gssquared 7d69f2fd, Appletini ONE F1.0.8.
 // SPDX-License-Identifier: OFL-1.1
+// Ported from hasseily/gssquared 7d69f2fd, Appletini ONE F1.0.8.
 #pragma once
 
 #include <cstdint>
