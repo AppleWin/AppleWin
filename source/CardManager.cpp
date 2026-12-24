@@ -458,7 +458,7 @@ void CardManager::GetCardChoicesForSlot(const UINT slot, const SS_CARDTYPE currC
 				haveCard[currConfig[i]] = i;
 		}
 
-		choicesList.reserve(std::size(cardsInSlots1to7) + 1);
+		choicesList.reserve(std::size(cardsInSlots1to7));
 		for (UINT i = 0; i < std::size(cardsInSlots1to7); i++)
 		{
 			const SS_CARDTYPE thisCard = cardsInSlots1to7[i];
