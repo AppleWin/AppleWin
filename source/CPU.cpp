@@ -509,6 +509,39 @@ static __forceinline bool IRQ(ULONG& uExecutedCycles, bool& flagc, bool& flagn, 
 
 //===========================================================================
 
+/*
+The fundamental idea is to decouple CPU execution speed from the Apple II bus clock.
+This is how the real Appletini accelerator works, as it doesn't control the bus.
+The current Applewin acceleration accelerates the bus clock and makes everything faster.
+
+The existing 6502 and 65C02 instruction implementations remain unchanged. What
+changes is how much emulated time elapses when an instruction completes.
+
+ * Fixed speeds - Each CPU cycle consumes a fraction of an Apple II bus cycle.
+	At 33.3 MHz, for example, roughly 33 CPU cycles execute per bus cycle.
+	A 32-bit fractional accumulator preserves the remainder between instructions.
+ * TURBO - This models the actual FPGA accelerator's instruction-dependent performance. (see below)
+ * Unlimited - This periodically measures how fast the host PC can execute the CPU
+	emulation and adjusts the acceleration accordingly.
+
+Video, timers, audio etc... run at bus speeds.
+So a fast CPU can run many instructions in between video scanner updates.
+
+AppletiniTurboFetch()'s ticks[] table is for TURBO mode. That mode does away with the
+cycle exactness of each 6502 instruction and tries to run each instruction as quickly
+as possible. I need to "emulate" what it does, so that users can get a feel for what
+the real card's TURBO does to their programs. The ticks table estimates the number of
+FPGA clock ticks required to execute each opcode under favorable cache conditions.
+
+There is also a small simulation of the instruction fetch cache, with 64 four-byte
+entries. A cache miss adds three ticks, as does fetching from a region where prefetch
+is unavailable. Taken branches incur an additional tick.
+
+This explains why TURBO cannot be accurately represented by a single MHz setting.
+The effective speed depends on the instruction mix. The model is an approximation
+calibrated against FPGA simulation results for two different CPU benchmarks.
+*/
+
 // CPU instructions consume fractional Apple II bus cycles under acceleration.
 // All I/O handlers, the scanner, 6522 (VIA) timers and audio continue to use bus cycles.
 static UINT g_appletiniTargetHz = 0;
