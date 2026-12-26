@@ -61,6 +61,9 @@
     <ClCompile Include="source\DiskImageHelper.cpp">
       <Filter>Source Files\Disk</Filter>
     </ClCompile>
+    <ClCompile Include="source\Appletini.cpp">
+      <Filter>Source Files\Disk</Filter>
+    </ClCompile>
     <ClCompile Include="source\Harddisk.cpp">
       <Filter>Source Files\Disk</Filter>
     </ClCompile>
@@ -280,6 +283,18 @@
     <ClCompile Include="source\Debugger\BreakpointCard.cpp">
       <Filter>Source Files\Debugger</Filter>
     </ClCompile>
+    <ClCompile Include="source\Appletini\AppletiniDisplay.cpp">
+      <Filter>Source Files\Appletini</Filter>
+    </ClCompile>
+    <ClCompile Include="source\Appletini\AppletiniTextOverlay.cpp">
+      <Filter>Source Files\Appletini</Filter>
+    </ClCompile>
+    <ClCompile Include="source\Appletini\AppletiniTextOverlayFont.cpp">
+      <Filter>Source Files\Appletini</Filter>
+    </ClCompile>
+    <ClCompile Include="source\Appletini\AppletiniVideo.cpp">
+      <Filter>Source Files\Appletini</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="source\CommonVICE\6510core.h">
@@ -361,6 +376,9 @@
       <Filter>Source Files\Disk</Filter>
     </ClInclude>
     <ClInclude Include="source\DiskLog.h">
+      <Filter>Source Files\Disk</Filter>
+    </ClInclude>
+    <ClInclude Include="source\Appletini.h">
       <Filter>Source Files\Disk</Filter>
     </ClInclude>
     <ClInclude Include="source\Harddisk.h">
@@ -633,6 +651,24 @@
     <ClInclude Include="source\Debugger\BreakpointCard.h">
       <Filter>Source Files\Debugger</Filter>
     </ClInclude>
+    <ClInclude Include="source\Appletini\AppletiniDisplay.h">
+      <Filter>Source Files\Appletini</Filter>
+    </ClInclude>
+    <ClInclude Include="source\Appletini\AppletiniMemoryApi.h">
+      <Filter>Source Files\Appletini</Filter>
+    </ClInclude>
+    <ClInclude Include="source\Appletini\AppletiniSmartPort.h">
+      <Filter>Source Files\Appletini</Filter>
+    </ClInclude>
+    <ClInclude Include="source\Appletini\AppletiniTextOverlay.h">
+      <Filter>Source Files\Appletini</Filter>
+    </ClInclude>
+    <ClInclude Include="source\Appletini\AppletiniTextOverlayFont.h">
+      <Filter>Source Files\Appletini</Filter>
+    </ClInclude>
+    <ClInclude Include="source\Appletini\AppletiniVideo.h">
+      <Filter>Source Files\Appletini</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <Image Include="resource\Applewin.bmp">
@@ -770,6 +806,12 @@
       <Filter>Resource Files</Filter>
     </None>
     <None Include="resource\Freezes_Non-autostart_F8_Rom.rom">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="resource\Appletini_C700.rom">
+      <Filter>Resource Files</Filter>
+    </None>
+    <None Include="resource\Appletini_C800.rom">
       <Filter>Resource Files</Filter>
     </None>
     <None Include="resource\Hddrvr.bin">
@@ -917,6 +959,9 @@
     </Filter>
     <Filter Include="Source Files\Windows">
       <UniqueIdentifier>{95d0abc3-4007-4eb0-8222-4579b565de23}</UniqueIdentifier>
+    </Filter>
+    <Filter Include="Source Files\Appletini">
+      <UniqueIdentifier>{a5a3c4e9-2ca8-42dc-801b-5e72878c61e8}</UniqueIdentifier>
     </Filter>
   </ItemGroup>
   <ItemGroup>
