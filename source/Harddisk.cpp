@@ -482,8 +482,8 @@ bool HarddiskInterfaceCard::Insert(const int iDrive, const std::string& pathname
 	}
 	else if (reserveUnit && !drive.m_imageloaded && drive.m_unavailablePath.empty())
 	{
-		// A failed replacement leaves the previous selection in place. A
-		// newly configured missing unit must not be claimed by RAM32.
+		// A failed replacement leaves the previous selection in place.
+		// A newly configured missing unit must not be claimed by Appletini's RAM32.
 		drive.m_unavailablePath = requested;
 	}
 
