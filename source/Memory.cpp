@@ -2895,7 +2895,7 @@ static const std::string& MemGetSnapshotAuxMemStructName()
 	return name;
 }
 
-static void MemSaveSnapshotMemory(YamlSaveHelper& yamlSaveHelper, bool bIsMainMem, UINT bank=0, UINT size=64*1024)
+static void MemSaveSnapshotMemory(YamlSaveHelper& yamlSaveHelper, bool bIsMainMem, UINT bank=0, UINT size=_6502_MEM_LEN)
 {
 	LPBYTE pMemBase = MemGetBankPtr(bank);
 
@@ -3045,7 +3045,6 @@ bool MemLoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT unitVersion)
 	{
 		// v1 for II/II+ doesn't have a dedicated slot-0 LC, instead the 16K is stored as the top 16K of memmain
 		memcpy(g_pMemMainLanguageCard, memmain+0xC000, LanguageCardSlot0::kMemBankSize);
-		memset(memmain+0xC000, 0, LanguageCardSlot0::kMemBankSize);
 	}
 	memset(memdirty, 0, 0x100);
 
@@ -3220,6 +3219,7 @@ static SS_CARDTYPE MemLoadSnapshotAuxCommon(YamlLoadHelper& yamlLoadHelper, cons
 			if (!yamlLoadHelper.GetSubMap(auxMemName))
 				throw std::runtime_error("Memory: Missing map name: " + auxMemName);
 
+			memset(pBank, 0, _6502_MEM_LEN);	// Clear it, as bank may be saved as a single zero byte (eg. when bank is all zeros)
 			yamlLoadHelper.LoadMemory(pBank, _6502_MEM_LEN);
 
 			yamlLoadHelper.PopMap();
