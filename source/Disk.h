@@ -192,6 +192,13 @@ public:
 	void LoadLastDiskImage(const int drive);
 	void SaveLastDiskImage(const int drive);
 
+	// Recent disk images, one list per drive (newest first), kept in the registry
+	static const size_t kMaxRecentDisks = 10;
+	static std::vector<std::string> GetRecentDisks(const int drive);
+	static void AddRecentDisk(const int drive, const std::string& pathname);
+	static void RemoveRecentDisk(const int drive, const std::string& pathname);
+	static void ClearRecentDisks(const int drive);
+
 	bool GetProtect(const int drive);
 	void SetProtect(const int drive, const bool bWriteProtect);
 	bool IsDriveEmpty(const int drive);

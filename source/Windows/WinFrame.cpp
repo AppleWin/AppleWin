@@ -2250,6 +2250,7 @@ void Win32Frame::ProcessDiskPopupMenu(HWND hwnd, POINT pt, const int iDrive)
 	if (bIsDriveEmpty)
 	{
 		EnableMenuItem(hmenu, ID_DISKMENU_EJECT, MF_GRAYED);
+		EnableMenuItem(hmenu, ID_DISKMENU_OPEN_LOCATION, MF_GRAYED);
 	}
 
 	if (bIsProtected)
@@ -2308,6 +2309,69 @@ void Win32Frame::ProcessDiskPopupMenu(HWND hwnd, POINT pt, const int iDrive)
 	}
 #endif
 
+	// Recent disk images of this drive: fill the submenu, above "Clear list..." (no list: grayed)
+	const std::vector<std::string> recentDisks = Disk2InterfaceCard::GetRecentDisks(iDrive);
+	{
+		HMENU hmenuRecent = NULL;
+		int recentPos = -1;
+		for (int i = 0; i < GetMenuItemCount(hmenuTrackPopup); i++)
+		{
+			if (GetSubMenu(hmenuTrackPopup, i))
+			{
+				hmenuRecent = GetSubMenu(hmenuTrackPopup, i);
+				recentPos = i;
+				break;
+			}
+		}
+
+		if (recentDisks.empty())
+		{
+			if (recentPos >= 0)
+				EnableMenuItem(hmenuTrackPopup, recentPos, MF_BYPOSITION | MF_GRAYED);
+		}
+		else if (hmenuRecent)
+		{
+			DeleteMenu(hmenuRecent, ID_DISKMENU_RECENT_EMPTY, MF_BYCOMMAND);
+
+			const std::string& currentPathname = disk2Card.DiskGetFullPathName(iDrive);
+			std::vector<std::string> names;
+			for (size_t i = 0; i < recentDisks.size(); i++)
+			{
+				const size_t slash = recentDisks[i].find_last_of("\\/");
+				names.push_back(slash == std::string::npos ? recentDisks[i] : recentDisks[i].substr(slash + 1));
+			}
+
+			for (size_t i = 0; i < recentDisks.size(); i++)
+			{
+				// Same file name in another folder: show the folder too
+				std::string label = names[i];
+				for (size_t j = 0; j < names.size(); j++)
+				{
+					if (j != i && _stricmp(names[j].c_str(), names[i].c_str()) == 0)
+					{
+						const size_t slash = recentDisks[i].find_last_of("\\/");
+						if (slash != std::string::npos)
+							label += "   (" + recentDisks[i].substr(0, slash) + ")";
+						break;
+					}
+				}
+
+				std::string escaped;
+				for (size_t k = 0; k < label.size(); k++)
+				{
+					if (label[k] == '&')
+						escaped += '&';
+					escaped += label[k];
+				}
+
+				const std::string number = (i < 9) ? StrFormat("&%d", (int)(i + 1)) : std::string("1&0");
+				const std::string text = number + "   " + escaped;
+				const UINT flags = MF_STRING | ((_stricmp(recentDisks[i].c_str(), currentPathname.c_str()) == 0) ? MF_CHECKED : 0);
+				InsertMenu(hmenuRecent, (UINT)i, MF_BYPOSITION | flags, ID_DISKMENU_RECENT_FIRST + i, text.c_str());
+			}
+		}
+	}
+
 	// Draw and track the shortcut menu.
 	int iCommand = TrackPopupMenu(
 		hmenuTrackPopup
@@ -2316,6 +2380,48 @@ void Win32Frame::ProcessDiskPopupMenu(HWND hwnd, POINT pt, const int iDrive)
 		, 0
 		, hwnd, NULL );
 
+	if (iCommand >= ID_DISKMENU_RECENT_FIRST && iCommand < ID_DISKMENU_RECENT_FIRST + (int)recentDisks.size())
+	{
+		const std::string pathname = recentDisks[iCommand - ID_DISKMENU_RECENT_FIRST];
+		if (!FileExists(pathname))
+		{
+			const std::string text = "This disk image was not found and was removed from the list:\n\n" + pathname;
+			MessageBox(hwnd, text.c_str(), "Recent disk images", MB_ICONWARNING | MB_OK);
+			Disk2InterfaceCard::RemoveRecentDisk(iDrive, pathname);
+		}
+		else
+		{
+			const ImageError_e error = disk2Card.InsertDisk(iDrive, pathname, IMAGE_USE_FILES_WRITE_PROTECT_STATUS, IMAGE_DONT_CREATE);
+			if (error != eIMAGE_ERROR_NONE)
+				disk2Card.NotifyInvalidImage(iDrive, pathname, error);
+			FrameRefreshStatus(DRAW_LEDS | DRAW_BUTTON_DRIVES | DRAW_DISK_STATUS);
+		}
+	}
+	else
+	if (iCommand == ID_DISKMENU_RECENT_CLEAR)
+	{
+		const std::string question = StrFormat("Clear the list of recent images for drive %d?", iDrive + 1);
+		if (MessageBox(hwnd, question.c_str(), "Recent disk images", MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2) == IDYES)
+			Disk2InterfaceCard::ClearRecentDisks(iDrive);
+	}
+	else
+	if (iCommand == ID_DISKMENU_OPEN_LOCATION)
+	{
+		// Explorer with the image selected (or its folder, if the file has gone)
+		const std::string& pathname = disk2Card.DiskGetFullPathName(iDrive);
+		if (FileExists(pathname))
+		{
+			const std::string args = "/select,\"" + pathname + "\"";
+			ShellExecute(hwnd, "open", "explorer.exe", args.c_str(), NULL, SW_SHOWNORMAL);
+		}
+		else
+		{
+			const size_t slash = pathname.find_last_of("\\/");
+			if (slash != std::string::npos)
+				ShellExecute(hwnd, "open", pathname.substr(0, slash).c_str(), NULL, NULL, SW_SHOWNORMAL);
+		}
+	}
+	else
 	if (iCommand == ID_DISKMENU_EJECT)
 		disk2Card.EjectDisk( iDrive );
 	else
