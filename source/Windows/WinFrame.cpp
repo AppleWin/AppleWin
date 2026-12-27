@@ -2308,7 +2308,7 @@ void Win32Frame::ProcessDiskPopupMenu(HWND hwnd, POINT pt, const int iDrive)
 	}
 #endif
 
-	// Recent disk images of this drive: fill the submenu (no list: grayed)
+	// Recent disk images of this drive: fill the submenu, above "Clear list..." (no list: grayed)
 	const std::vector<std::string> recentDisks = Disk2InterfaceCard::GetRecentDisks(iDrive);
 	{
 		HMENU hmenuRecent = NULL;
@@ -2327,7 +2327,6 @@ void Win32Frame::ProcessDiskPopupMenu(HWND hwnd, POINT pt, const int iDrive)
 		{
 			if (recentPos >= 0)
 				EnableMenuItem(hmenuTrackPopup, recentPos, MF_BYPOSITION | MF_GRAYED);
-			EnableMenuItem(hmenu, ID_DISKMENU_RECENT_CLEAR, MF_GRAYED);
 		}
 		else if (hmenuRecent)
 		{
@@ -2367,7 +2366,7 @@ void Win32Frame::ProcessDiskPopupMenu(HWND hwnd, POINT pt, const int iDrive)
 				const std::string number = (i < 9) ? StrFormat("&%d", (int)(i + 1)) : std::string("1&0");
 				const std::string text = number + "   " + escaped;
 				const UINT flags = MF_STRING | ((_stricmp(recentDisks[i].c_str(), currentPathname.c_str()) == 0) ? MF_CHECKED : 0);
-				AppendMenu(hmenuRecent, flags, ID_DISKMENU_RECENT_FIRST + i, text.c_str());
+				InsertMenu(hmenuRecent, (UINT)i, MF_BYPOSITION | flags, ID_DISKMENU_RECENT_FIRST + i, text.c_str());
 			}
 		}
 	}
