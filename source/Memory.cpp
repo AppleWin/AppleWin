@@ -1724,6 +1724,7 @@ LPBYTE MemGetPhysicalRamPtr(bool aux, UINT bank, WORD address, bool write)
 	return base + address;
 }
 
+// Post: never returns nullptr
 LPBYTE MemGetVideoAuxPtr(WORD address)
 {
     if (GetVideo().HasAppletiniVideo())

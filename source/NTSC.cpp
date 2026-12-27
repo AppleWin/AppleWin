@@ -1875,9 +1875,8 @@ void updateScreenSHR(long cycles6502)
 
 			if (g_nVideoClockHorz >= VIDEO_SCANNER_HORZ_START)
 			{
-				const BYTE* pAux = MemGetVideoAuxPtr(addr);	// 8 pixels (320 mode) / 16 pixels (640 mode)
-				uint32_t a = 0;
-				if (pAux) memcpy(&a, pAux, sizeof(a));
+				const uint32_t* pAux = (uint32_t*)MemGetVideoAuxPtr(addr);	// 8 pixels (320 mode) / 16 pixels (640 mode)
+				uint32_t a = pAux[0];
 
 				const BYTE* pControl = MemGetVideoAuxPtr(0x9D00 + g_nVideoClockVert);	// scan-line control byte
 				uint8_t c = pControl ? *pControl : 0;
