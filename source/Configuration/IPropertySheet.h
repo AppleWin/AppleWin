@@ -10,6 +10,9 @@ public:
 	virtual void Init() = 0;
 	virtual uint32_t GetVolumeMax() = 0;								// TODO:TC: Move out of here
 	virtual bool SaveStateSelectImage(HWND hWindow, bool bSave) = 0;	// TODO:TC: Move out of here
+	virtual bool SaveStateQuick() = 0;					// F11
+	virtual bool LoadStateQuick(HWND hWindow) = 0;		// F12
+	virtual void SaveStateSetLastSaved() = 0;
 	virtual void ResetAllToDefault() = 0;
 	virtual void ApplyConfigAfterClose(UINT bmPages) = 0;
 	virtual void ApplyNewConfigFromSnapshot() = 0;

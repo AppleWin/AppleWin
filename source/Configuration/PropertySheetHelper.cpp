@@ -257,6 +257,96 @@ bool CPropertySheetHelper::SaveStateSelectImage(HWND hWindow, const char* pszTit
 	return bRes;
 }
 
+//===========================================================================
+// Quick save/load state (F11/F12)
+
+// Inserting a disk can change the current save-state filename, so F12 needs its own record of the last saved file
+#define REGVALUE_SAVESTATE_LASTSAVED "Save State Last Saved"
+
+static const char kSaveStateExt[] = ".aws.yaml";
+
+// EG. "Game_012.aws.yaml" -> "Game"
+static std::string GetSaveStateBaseName(const std::string& filename)
+{
+	const size_t extLen = strlen(kSaveStateExt);
+	std::string base = filename;
+	if (base.size() > extLen && _stricmp(base.c_str() + base.size() - extLen, kSaveStateExt) == 0)
+		base.resize(base.size() - extLen);
+
+	const size_t idx = base.find_last_not_of("0123456789");
+	if (idx != std::string::npos && idx > 0 && base[idx] == '_' && base.size() - idx > 3)	// _NNN: 3 digits or more
+		base.resize(idx);
+	return base;
+}
+
+// The most recent save-state of the same program (<base>.aws.yaml or <base>_NNN.aws.yaml) that is still in the folder
+static std::string FindPreviousSaveState(const std::string& pathname)
+{
+	const size_t idx = pathname.find_last_of(PATH_SEPARATOR);
+	const std::string folder = (idx == std::string::npos) ? "" : pathname.substr(0, idx + 1);
+	const std::string base = GetSaveStateBaseName(pathname.substr(folder.size()));
+
+	std::string newest;
+	FILETIME newestTime = { 0, 0 };
+	WIN32_FIND_DATA fd;
+	HANDLE hFind = FindFirstFile((folder + base + "*" + kSaveStateExt).c_str(), &fd);
+	if (hFind == INVALID_HANDLE_VALUE)
+		return newest;
+
+	do
+	{
+		if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || _stricmp(GetSaveStateBaseName(fd.cFileName).c_str(), base.c_str()) != 0)
+			continue;
+
+		if (newest.empty() || CompareFileTime(&fd.ftLastWriteTime, &newestTime) > 0)
+		{
+			newest = folder + fd.cFileName;
+			newestTime = fd.ftLastWriteTime;
+		}
+	}
+	while (FindNextFile(hFind, &fd));
+
+	FindClose(hFind);
+	return newest;
+}
+
+void CPropertySheetHelper::SaveStateSetLastSaved()
+{
+	RegSaveString(REG_CONFIG, REGVALUE_SAVESTATE_LASTSAVED, true, Snapshot_GetPathname());
+}
+
+// F11: use the current save-state file, without a dialog
+bool CPropertySheetHelper::SaveStateQuick()
+{
+	SaveStateSetLastSaved();
+	return true;
+}
+
+// F12: select the last saved file, without a dialog.
+// If that file was deleted, select the most recent save-state of the same program.
+bool CPropertySheetHelper::LoadStateQuick(HWND hWindow)
+{
+	char lastSaved[MAX_PATH] = "";
+	RegLoadString(REG_CONFIG, REGVALUE_SAVESTATE_LASTSAVED, true, lastSaved, MAX_PATH, "");
+	std::string pathname = lastSaved[0] ? lastSaved : Snapshot_GetPathname();
+
+	if (GetFileAttributes(pathname.c_str()) == INVALID_FILE_ATTRIBUTES)
+	{
+		const std::string previous = FindPreviousSaveState(pathname);
+		if (previous.empty())
+		{
+			const std::string text = "No save-state was found to load. This file doesn't exist:\n\n" + pathname;
+			MessageBox(hWindow, text.c_str(), "Load State", MB_ICONWARNING | MB_OK | MB_SETFOREGROUND);
+			return false;
+		}
+		pathname = previous;
+	}
+
+	Snapshot_SetFilename(pathname);
+	RegSaveString(REG_CONFIG, REGVALUE_SAVESTATE_FILENAME, true, Snapshot_GetPathname());
+	return true;
+}
+
 // On OK: Optionally post a single "uAfterClose" msg after last page closes
 void CPropertySheetHelper::PostMsgAfterClose(HWND hWnd, PAGETYPE page)
 {

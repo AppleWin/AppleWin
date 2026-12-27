@@ -18,6 +18,9 @@ public:
 	std::string BrowseToFile(HWND hWindow, const char* pszTitle, const char* REGVALUE, const char* FILEMASKS);
 	void SaveStateUpdate();
 	bool SaveStateSelectImage(HWND hWindow, const char* pszTitle, bool bSave);
+	bool SaveStateQuick();
+	bool LoadStateQuick(HWND hWindow);
+	void SaveStateSetLastSaved();
 	void PostMsgAfterClose(HWND hWnd, PAGETYPE page);
 
 	void ResetPageMask() { m_bmPages = 0; }	// Req'd because cancelling doesn't clear the page-mask

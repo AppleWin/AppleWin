@@ -1278,7 +1278,12 @@ LRESULT Win32Frame::WndProc(
 				GetPravets().ToggleP8ACapsLock();	// F10: Toggles Pravets8A Capslock
 			}
 		}
-		else if (wparam == VK_F11 && !KeybGetCtrlStatus())	// Save state (F11)
+		else if (wparam == VK_F11 && !KeybGetCtrlStatus())	// Save state without a dialog (F11)
+		{
+			if (GetPropertySheet().SaveStateQuick())
+				Snapshot_SaveState();
+		}
+		else if (wparam == VK_F11)					// Save state with a dialog (Ctrl+F11)
 		{
 			SoundCore_SetFade(FADE_OUT);
 			if(GetPropertySheet().SaveStateSelectImage(window, true))
@@ -1287,7 +1292,12 @@ LRESULT Win32Frame::WndProc(
 			}
 			SoundCore_SetFade(FADE_IN);
 		}
-		else if (wparam == VK_F12)					// Load state (F12 or Ctrl+F12)
+		else if (wparam == VK_F12 && !KeybGetCtrlStatus())	// Load the last saved state without a dialog (F12)
+		{
+			if (GetPropertySheet().LoadStateQuick(window))
+				Snapshot_LoadState();
+		}
+		else if (wparam == VK_F12)					// Load state with a dialog (Ctrl+F12)
 		{
 			SoundCore_SetFade(FADE_OUT);
 			if(GetPropertySheet().SaveStateSelectImage(window, false))
@@ -1887,6 +1897,7 @@ LRESULT Win32Frame::WndProc(
     }
 
     case WM_USER_SAVESTATE:		// Save state
+		GetPropertySheet().SaveStateSetLastSaved();
 		Snapshot_SaveState();
 		break;
 
