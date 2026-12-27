@@ -26,6 +26,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "BreakpointCard.h"
 #include "Mockingboard.h"
 #include "ParallelPrinter.h"
+#include "Printer/WindowsPrinterCard.h"
 #include "FourPlay.h"
 #include "LanguageCard.h"
 #include "Memory.h"
@@ -178,6 +179,8 @@ std::string Card::GetCardName(const SS_CARDTYPE cardType)
 		return MockingboardCard::GetSnapshotCardNameSDMusic();
 	case CT_BreakpointCard:
 		return BreakpointCard::GetSnapshotCardName();
+	case CT_WindowsPrinter:
+		return WindowsPrinterCard::GetSnapshotCardName();
 	default:
 		return "Unknown";
 	}
@@ -187,6 +190,8 @@ SS_CARDTYPE Card::GetCardType(const std::string & card)
 {
 	if (card == ParallelPrinterCard::GetSnapshotCardName())
 		return CT_GenericPrinter;
+	else if (card == WindowsPrinterCard::GetSnapshotCardName())
+		return CT_WindowsPrinter;
 	else if (card == CSuperSerialCard::GetSnapshotCardName())
 		return CT_SSC;
 	else if (card == CMouseInterface::GetSnapshotCardName())
