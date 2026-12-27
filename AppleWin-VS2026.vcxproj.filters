@@ -112,7 +112,13 @@
     <ClCompile Include="source\Printer\EpsonPrinter.cpp">
       <Filter>Source Files\Emulator</Filter>
     </ClCompile>
-    <ClCompile Include="source\Printer\PrintSpooler.cpp">
+    <ClCompile Include="source\Printer\PrintOutput.cpp">
+      <Filter>Source Files\Emulator</Filter>
+    </ClCompile>
+    <ClCompile Include="source\Printer\PrintSettings.cpp">
+      <Filter>Source Files\Emulator</Filter>
+    </ClCompile>
+    <ClCompile Include="source\Printer\PrinterDialogs.cpp">
       <Filter>Source Files\Emulator</Filter>
     </ClCompile>
     <ClCompile Include="source\Printer\WindowsPrinterCard.cpp">
@@ -438,7 +444,16 @@
     <ClInclude Include="source\Printer\EpsonPrinter.h">
       <Filter>Source Files\Emulator</Filter>
     </ClInclude>
-    <ClInclude Include="source\Printer\PrintSpooler.h">
+    <ClInclude Include="source\Printer\FX80Font.h">
+      <Filter>Source Files\Emulator</Filter>
+    </ClInclude>
+    <ClInclude Include="source\Printer\PrintOutput.h">
+      <Filter>Source Files\Emulator</Filter>
+    </ClInclude>
+    <ClInclude Include="source\Printer\PrintSettings.h">
+      <Filter>Source Files\Emulator</Filter>
+    </ClInclude>
+    <ClInclude Include="source\Printer\PrinterDialogs.h">
       <Filter>Source Files\Emulator</Filter>
     </ClInclude>
     <ClInclude Include="source\Printer\WindowsPrinterCard.h">

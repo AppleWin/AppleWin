@@ -46,6 +46,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "Windows/DXSoundBuffer.h"
 #include "NTSC.h"
 #include "ParallelPrinter.h"
+#include "Printer/PrinterDialogs.h"
 #include "Pravets.h"
 #include "Registry.h"
 #include "SaveState.h"
@@ -1955,6 +1956,13 @@ LRESULT Win32Frame::WndProc(
 	case WM_USER_FULLSCREEN:
 	{
 		ScreenWindowResize(false);
+		break;
+	}
+
+	// Message posted by: Windows Printer card, to confirm a finished print job
+	case WM_USER_PRINTJOB:
+	{
+		Printer::ProcessPendingJobs(window);
 		break;
 	}
 

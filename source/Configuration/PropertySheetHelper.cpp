@@ -36,6 +36,8 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "../Interface.h"
 #include "../Uthernet2.h"
 #include "../Tfe/PCapBackend.h"
+#include "../ParallelPrinter.h"
+#include "../Printer/WindowsPrinterCard.h"
 
 /*
 Config causing AfterClose msgs:
@@ -292,6 +294,8 @@ void CPropertySheetHelper::PostMsgAfterClose(HWND hWnd, PAGETYPE page)
 		m_ConfigNew.m_CpuType = ProbeMainCpuDefault(m_ConfigNew.m_Apple2Type);
 	}
 
+	SwapPrintersWithoutRestart();
+
 	bool restart = false;
 
 	if (IsConfigChangedForRestart())	// Only for config that requires a restart
@@ -314,6 +318,76 @@ void CPropertySheetHelper::PostMsgAfterClose(HWND hWnd, PAGETYPE page)
 
 #define CONFIG_CHANGED(var) \
 	(m_ConfigOld.var != m_ConfigNew.var)
+
+static bool IsPrinterCard(SS_CARDTYPE type)
+{
+	return type == CT_GenericPrinter || type == CT_WindowsPrinter;
+}
+
+// Cards that can be changed while the machine is running:
+// . Generic Printer <-> Windows Printer: both have the same firmware and the same I/O,
+//   so the Apple II cannot tell them apart
+// . Empty slot -> printer: like plugging the card in; PR#n only uses it when called
+// (Printer -> empty slot still restarts: a program may still be sending its output to the card)
+static bool IsPrinterSwap(SS_CARDTYPE oldType, SS_CARDTYPE newType)
+{
+	return oldType != newType && IsPrinterCard(newType) && (IsPrinterCard(oldType) || oldType == CT_Empty);
+}
+
+// Inserts these cards without a restart.
+// Only when this is the only hardware change; otherwise the restart inserts them too.
+void CPropertySheetHelper::SwapPrintersWithoutRestart()
+{
+	LPBYTE pCxRomPeripheral = GetCxRomPeripheral();
+	if (pCxRomPeripheral == NULL)
+		return;
+
+	CConfigNeedingRestart others = m_ConfigNew;
+	bool found = false;
+	for (UINT slot = SLOT1; slot <= SLOT7; slot++)
+	{
+		if (IsPrinterSwap(m_ConfigOld.m_Slot[slot], m_ConfigNew.m_Slot[slot]))
+		{
+			others.m_Slot[slot] = m_ConfigOld.m_Slot[slot];
+			found = true;
+		}
+	}
+
+	if (!found || others != m_ConfigOld)
+		return;
+
+	for (UINT slot = SLOT1; slot <= SLOT7; slot++)
+	{
+		if (!IsPrinterSwap(m_ConfigOld.m_Slot[slot], m_ConfigNew.m_Slot[slot]))
+			continue;
+
+		// Finish what the old card was printing (an empty slot has nothing to finish)
+		Card& oldCard = GetCardMgr().GetRef(slot);
+		if (oldCard.QueryType() == CT_WindowsPrinter)
+			dynamic_cast<WindowsPrinterCard&>(oldCard).FinishJob();
+		else
+			oldCard.Destroy();	// Generic Printer: closes the print file
+
+		GetCardMgr().Insert(slot, m_ConfigNew.m_Slot[slot]);
+		GetCardMgr().GetRef(slot).InitializeIO(pCxRomPeripheral);
+		MemRefreshSlotRom(slot);	// from an empty slot: its ROM page is new
+		if (m_ConfigNew.m_Slot[slot] == CT_GenericPrinter)
+		{
+			// File name and options as at start-up. When the dialog closes, the Slots page copies
+			// its printer options to the card: give it these, unless they were changed in its dialog.
+			ParallelPrinterCard* card = GetCardMgr().GetParallelPrinterCard();
+			card->GetRegistryConfig();
+
+			ParallelPrinterCard& options = m_ConfigNew.m_parallelPrinterCard;
+			if (options == ParallelPrinterCard(slot))
+				options = *card;
+			else if (options.GetFilename().empty())
+				options.SetFilename(card->GetFilename());
+		}
+
+		m_ConfigOld.m_Slot[slot] = m_ConfigNew.m_Slot[slot];
+	}
+}
 
 // Apply changes to Registry
 void CPropertySheetHelper::ApplyNewConfigForRestart()

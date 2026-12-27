@@ -160,6 +160,7 @@ enum AppMode_e
 #define WM_USER_BOOT		WM_USER+7
 #define WM_USER_FULLSCREEN	WM_USER+8
 #define VK_SNAPSHOT_TEXT	WM_USER+9 // PrintScreen+Ctrl
+#define WM_USER_PRINTJOB	WM_USER+10 // Windows Printer: a print job is waiting for confirmation
 
 #ifdef _WIN32
 #define PATH_SEPARATOR '\\'

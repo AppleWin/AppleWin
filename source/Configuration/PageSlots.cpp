@@ -33,6 +33,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "../Interface.h"
 #include "../Memory.h"
 #include "../ParallelPrinter.h"
+#include "../Printer/PrinterDialogs.h"
 #include "../Registry.h"
 #include "../SerialComms.h"
 #include "../resource/resource.h"
@@ -193,6 +194,10 @@ INT_PTR CPageSlots::DlgProcInternal(HWND hWnd, UINT message, WPARAM wparam, LPAR
 				{
 					DialogBox(GetFrame().g_hInstance, (LPCTSTR)IDD_PRINTER, hWnd, CPageSlots::DlgProcPrinter);
 				}
+				else if (cardInSlot == CT_WindowsPrinter)
+				{
+					Printer::ShowPrinterSettingsDialog(hWnd);
+				}
 				else if (cardInSlot == CT_MouseInterface)
 				{
 					DialogBox(GetFrame().g_hInstance, (LPCTSTR)IDD_MOUSECARD, hWnd, CPageSlots::DlgProcMouseCard);
@@ -271,6 +276,7 @@ bool CPageSlots::CardTypeHasOptions(SS_CARDTYPE card)
 	case CT_GenericHDD:
 	case CT_SSC:
 	case CT_GenericPrinter:
+	case CT_WindowsPrinter:
 	case CT_MockingboardC:
 	case CT_MouseInterface:
 	case CT_Phasor:

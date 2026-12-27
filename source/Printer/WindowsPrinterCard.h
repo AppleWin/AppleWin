@@ -1,9 +1,10 @@
 #pragma once
 
 #include "../Card.h"
-#include "PrintSpooler.h"
 
-// Parallel Interface Card with an Epson FX-80 printer, which prints to PDF files
+// Windows Printer: parallel printer card that emulates an Epson FX-80 and prints to
+// Windows and/or to PDF, PRN and TXT files. Its settings are in the printer settings
+// (see PrintSettings.h); the Generic Printer card (ParallelPrinter.h) is unchanged.
 class WindowsPrinterCard : public Card
 {
 public:
@@ -13,7 +14,8 @@ public:
 		if (m_slot == SLOT0)
 			ThrowErrorInvalidSlot();
 
-		m_idleCycles = 0;
+		m_inactivity = 0;
+		m_jobActive = false;
 	}
 	virtual ~WindowsPrinterCard() {}
 
@@ -21,6 +23,9 @@ public:
 	virtual void Reset(const bool powerCycle);
 	virtual void Update(const ULONG nExecutedCycles);
 	virtual void InitializeIO(LPBYTE pCxRomPeripheral);
+
+	// Ends the job being received, if any (the spooler prints it in the background)
+	void FinishJob() { EndJob(); }
 
 	static BYTE __stdcall IORead(WORD pc, WORD addr, BYTE bWrite, BYTE value, ULONG nExecutedCycles);
 	static BYTE __stdcall IOWrite(WORD pc, WORD addr, BYTE bWrite, BYTE value, ULONG nExecutedCycles);
@@ -30,9 +35,12 @@ public:
 	virtual bool LoadSnapshot(YamlLoadHelper& yamlLoadHelper, UINT version);
 
 private:
+	void StartJob();
 	void EndJob();
+	bool IsLineOpen() const;
+	static UINT GetIdleLimit();
 
-	std::vector<BYTE> m_data;	// job being received
-	uint32_t m_idleCycles;		// since the last access by the program
-	Printer::PrintSpooler m_spooler;
+	uint32_t m_inactivity;
+	bool m_jobActive;				// receiving a print job
+	std::vector<BYTE> m_jobData;	// raw bytes of the current job
 };
