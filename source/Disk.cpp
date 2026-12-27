@@ -2048,6 +2048,8 @@ bool Disk2InterfaceCard::DriveSwap()
 	m_floppyDrive[DRIVE_1].m_disk.m_trackimagedata = false;
 	m_floppyDrive[DRIVE_2].m_disk.m_trackimagedata = false;
 
+	Snapshot_UpdatePath();	// GH#1540: the save-state is named after the image that is now in drive 1
+
 	SaveLastDiskImage(DRIVE_1);
 	SaveLastDiskImage(DRIVE_2);
 
