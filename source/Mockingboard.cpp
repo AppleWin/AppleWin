@@ -671,8 +671,7 @@ BYTE __stdcall MockingboardCard::IORead(WORD PC, WORD nAddr, BYTE bWrite, BYTE n
 
 BYTE MockingboardCard::IOReadInternal(WORD PC, WORD nAddr, BYTE bWrite, BYTE nValue, ULONG nExecutedCycles)
 {
-	if (m_isPhasorCard || QueryType() == CT_MockingboardC)
-		CpuAccessAppletiniSoundSlot();
+	CpuAccessAppletiniSoundSlot();
 	GetCardMgr().GetMockingboardCardMgr().UpdateCycles(nExecutedCycles);
 
 #ifdef _DEBUG
@@ -740,8 +739,7 @@ BYTE __stdcall MockingboardCard::IOWrite(WORD PC, WORD nAddr, BYTE bWrite, BYTE 
 
 BYTE MockingboardCard::IOWriteInternal(WORD PC, WORD nAddr, BYTE bWrite, BYTE nValue, ULONG nExecutedCycles)
 {
-	if (m_isPhasorCard || QueryType() == CT_MockingboardC)
-		CpuAccessAppletiniSoundSlot();
+	CpuAccessAppletiniSoundSlot();
 	GetCardMgr().GetMockingboardCardMgr().UpdateCycles(nExecutedCycles);
 
 #ifdef _DEBUG
@@ -884,7 +882,10 @@ BYTE MockingboardCard::PhasorIOInternal(WORD PC, WORD nAddr, BYTE bWrite, BYTE n
 {
 	CpuAccessAppletiniSoundSlot();
 	if (!m_isPhasorCard)
-		return IO_Null(PC, nAddr, bWrite, nValue, nExecutedCycles);
+	{
+		_ASSERT(0);
+		return MemReadFloatingBus(nExecutedCycles);
+	}
 
 	UINT bits = (UINT) m_phasorMode;
 	if (nAddr & 8)
@@ -928,13 +929,10 @@ void MockingboardCard::SetPhasorMode(PHASOR_MODE newMode)
 
 void MockingboardCard::InitializeIO(LPBYTE pCxRomPeripheral)
 {
-	if (m_isPhasorCard || QueryType() == CT_MockingboardC)
+	if (m_isPhasorCard)
 		RegisterIoHandler(m_slot, PhasorIO, PhasorIO, IORead, IOWrite, this, NULL);
 	else	// All other Mockingboard variants
 		RegisterIoHandler(m_slot, IO_Null, IO_Null, IORead, IOWrite, this, NULL);
-
-	if (g_bDisableDirectSound || g_bDisableDirectSoundMockingboard)
-		return;
 }
 
 //-----------------------------------------------------------------------------
