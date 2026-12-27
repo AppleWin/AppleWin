@@ -2250,6 +2250,7 @@ void Win32Frame::ProcessDiskPopupMenu(HWND hwnd, POINT pt, const int iDrive)
 	if (bIsDriveEmpty)
 	{
 		EnableMenuItem(hmenu, ID_DISKMENU_EJECT, MF_GRAYED);
+		EnableMenuItem(hmenu, ID_DISKMENU_OPEN_LOCATION, MF_GRAYED);
 	}
 
 	if (bIsProtected)
@@ -2402,6 +2403,23 @@ void Win32Frame::ProcessDiskPopupMenu(HWND hwnd, POINT pt, const int iDrive)
 		const std::string question = StrFormat("Clear the list of recent images for drive %d?", iDrive + 1);
 		if (MessageBox(hwnd, question.c_str(), "Recent disk images", MB_ICONQUESTION | MB_YESNO | MB_DEFBUTTON2) == IDYES)
 			Disk2InterfaceCard::ClearRecentDisks(iDrive);
+	}
+	else
+	if (iCommand == ID_DISKMENU_OPEN_LOCATION)
+	{
+		// Explorer with the image selected (or its folder, if the file has gone)
+		const std::string& pathname = disk2Card.DiskGetFullPathName(iDrive);
+		if (FileExists(pathname))
+		{
+			const std::string args = "/select,\"" + pathname + "\"";
+			ShellExecute(hwnd, "open", "explorer.exe", args.c_str(), NULL, SW_SHOWNORMAL);
+		}
+		else
+		{
+			const size_t slash = pathname.find_last_of("\\/");
+			if (slash != std::string::npos)
+				ShellExecute(hwnd, "open", pathname.substr(0, slash).c_str(), NULL, NULL, SW_SHOWNORMAL);
+		}
 	}
 	else
 	if (iCommand == ID_DISKMENU_EJECT)

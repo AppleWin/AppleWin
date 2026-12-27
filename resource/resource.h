@@ -213,6 +213,7 @@
 #define ID_DISKMENU_FORMAT_DOS33_DISK        40025
 #define ID_DISKMENU_RECENT_CLEAR             40026
 #define ID_DISKMENU_RECENT_EMPTY             40027
+#define ID_DISKMENU_OPEN_LOCATION            40028
 #define ID_DISKMENU_RECENT_FIRST             40030	// 10 ids: 40030..40039
 
 // Next default values for new objects

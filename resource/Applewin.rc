@@ -513,6 +513,7 @@ BEGIN
         MENUITEM "Read / &Write",                                                               ID_DISKMENU_WRITEPROTECTION_OFF
         MENUITEM "&Read only",                                                                  ID_DISKMENU_WRITEPROTECTION_ON
         MENUITEM "Send to &CiderPress",                                                         ID_DISKMENU_SENDTO_CIDERPRESS
+        MENUITEM "Open file &location",                                                         ID_DISKMENU_OPEN_LOCATION
         MENUITEM SEPARATOR
         POPUP "Open recent"
         BEGIN
