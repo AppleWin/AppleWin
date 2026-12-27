@@ -2,9 +2,8 @@
 
 #include "IPropertySheetPage.h"
 #include "PropertySheetDefs.h"
+#include "PropertySheetHelper.h"
 #include "Common.h"
-
-class CPropertySheetHelper;
 
 class CPageAdvanced : private IPropertySheetPage
 {
@@ -12,7 +11,8 @@ public:
 	CPageAdvanced(CPropertySheetHelper& PropertySheetHelper) :
 		m_Page(PG_ADVANCED),
 		m_PropertySheetHelper(PropertySheetHelper),
-		m_uTheFreezesF8Rom(kTheFreezesF8Rom_Default)
+		m_uTheFreezesF8Rom(kTheFreezesF8Rom_Default),
+		m_hWndPage(NULL)
 	{
 		CPageAdvanced::ms_this = this;
 	}
@@ -26,6 +26,9 @@ public:
 	virtual void ApplyConfigAfterClose();	// IPropertySheetPage
 	virtual void ResetToDefault();			// IPropertySheetPage
 
+	void LoadSaveStateOptions();			// Before the property sheet opens
+	void ApplySaveStateOptions();			// After it closes with OK
+
 protected:
 	// IPropertySheetPage
 	virtual INT_PTR DlgProcInternal(HWND hWnd, UINT message, WPARAM wparam, LPARAM lparam);
@@ -34,6 +37,10 @@ protected:
 
 private:
 	void InitOptions(HWND hWnd);
+	void InitSaveStateOptions(HWND hWnd);
+	void ReadSaveStateOptions(HWND hWnd);
+	void BrowseSaveStateFolder(HWND hWnd);
+	void OpenSaveStateFolder(HWND hWnd);
 	eApple2Type GetCloneType(uint32_t NewMenuItem);
 	int GetCloneMenuItem();
 	void InitFreezeDlgButton(HWND hWnd);
@@ -50,4 +57,6 @@ private:
 	const PAGETYPE m_Page;
 	CPropertySheetHelper& m_PropertySheetHelper;
 	UINT m_uTheFreezesF8Rom;
+	SaveStateOptions m_saveStateOptions;
+	HWND m_hWndPage;	// NULL: the page has not been created
 };
