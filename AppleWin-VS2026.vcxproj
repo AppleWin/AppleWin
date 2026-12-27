@@ -106,6 +106,12 @@
     <ClInclude Include="source\NTSC.h" />
     <ClInclude Include="source\NTSC_CharSet.h" />
     <ClInclude Include="source\ParallelPrinter.h" />
+    <ClInclude Include="source\Printer\EpsonPrinter.h" />
+    <ClInclude Include="source\Printer\FX80Font.h" />
+    <ClInclude Include="source\Printer\PrintOutput.h" />
+    <ClInclude Include="source\Printer\PrintSettings.h" />
+    <ClInclude Include="source\Printer\PrinterDialogs.h" />
+    <ClInclude Include="source\Printer\WindowsPrinterCard.h" />
     <ClInclude Include="source\Pravets.h" />
     <ClInclude Include="source\ProDOS_Utils.h" />
     <ClInclude Include="source\ProDOS_FileSystem.h" />
@@ -217,6 +223,11 @@
     <ClCompile Include="source\NTSC.cpp" />
     <ClCompile Include="source\NTSC_CharSet.cpp" />
     <ClCompile Include="source\ParallelPrinter.cpp" />
+    <ClCompile Include="source\Printer\EpsonPrinter.cpp" />
+    <ClCompile Include="source\Printer\PrintOutput.cpp" />
+    <ClCompile Include="source\Printer\PrintSettings.cpp" />
+    <ClCompile Include="source\Printer\PrinterDialogs.cpp" />
+    <ClCompile Include="source\Printer\WindowsPrinterCard.cpp" />
     <ClCompile Include="source\Pravets.cpp" />
     <ClCompile Include="source\ProDOS_Utils.cpp" />
     <ClCompile Include="source\Registry.cpp" />

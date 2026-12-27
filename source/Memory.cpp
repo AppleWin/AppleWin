@@ -1807,6 +1807,19 @@ LPBYTE MemGetCxRomPeripheral()
 	return pCxRomPeripheral;
 }
 
+// A card was inserted while the machine is running: if its ROM page ($Cs00..$CsFF) is
+// mapped in, refresh the copy of that page held in mem (the memory cache)
+void MemRefreshSlotRom(UINT uSlot)
+{
+	if (!pCxRomPeripheral || uSlot < SLOT1 || uSlot > SLOT7)
+		return;
+
+	const UINT page = 0xC0 + uSlot;
+	LPBYTE pSlotRom = pCxRomPeripheral + uSlot * APPLE_SLOT_SIZE;
+	if (g_isMemCacheValid && mem && memshadow[page] == pSlotRom)
+		memcpy(mem + (page << 8), pSlotRom, APPLE_SLOT_SIZE);
+}
+
 //===========================================================================
 
 // Post:

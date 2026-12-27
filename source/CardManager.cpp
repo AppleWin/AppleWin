@@ -39,6 +39,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "Mockingboard.h"
 #include "MouseInterface.h"
 #include "ParallelPrinter.h"
+#include "Printer/WindowsPrinterCard.h"
 #include "SAM.h"
 #include "SerialComms.h"
 #include "SNESMAX.h"
@@ -75,6 +76,9 @@ void CardManager::InsertInternal(UINT slot, SS_CARDTYPE type)
 		_ASSERT(m_pParallelPrinterCard == NULL);
 		if (m_pParallelPrinterCard) break;	// Only support one Printer card
 		m_slot[slot] = m_pParallelPrinterCard = new ParallelPrinterCard(slot);
+		break;
+	case CT_WindowsPrinter:
+		m_slot[slot] = new WindowsPrinterCard(slot);
 		break;
 	case CT_GenericHDD:
 		m_slot[slot] = new HarddiskInterfaceCard(slot);
@@ -370,6 +374,7 @@ bool CardManager::IsSingleInstanceCard(SS_CARDTYPE card)
 	CT_MouseInterface,
 	CT_SSC,
 	CT_GenericPrinter,
+	CT_WindowsPrinter,
 	CT_Z80,
 	CT_FourPlay,
 	CT_SNESMAX,
@@ -404,6 +409,7 @@ void CardManager::GetCardChoicesForSlot(const UINT slot, const SS_CARDTYPE currC
 	CT_Disk2,
 	CT_GenericHDD,
 	CT_GenericPrinter,
+	CT_WindowsPrinter,
 	CT_MouseInterface,
 	CT_Saturn128K,
 	CT_SSC,

@@ -67,6 +67,7 @@ LPBYTE  MemGetMainPtrWithLC(const WORD offset);
 LPBYTE  MemGetMainPtr(const WORD offset);
 LPBYTE  MemGetBankPtr(const UINT nBank, const bool isSaveSnapshotOrDebugging = true);
 LPBYTE  MemGetCxRomPeripheral();
+void    MemRefreshSlotRom(UINT uSlot);
 uint32_t   GetMemMode();
 void    SetMemMode(uint32_t memmode);
 bool    MemIsWriteAux(uint32_t memMode);
