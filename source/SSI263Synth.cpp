@@ -575,8 +575,8 @@ void SSI263Synth::Source::Tick(const Control& control, int inflection)
 		m_voiceLeft = 4 * (4096 - inflection);
 		if (!ResetVoice(control))
 			m_voiceToggle = !m_voiceToggle;
+		Settle(control);
 	}
-	Settle(control);
 	if (poweredDown)
 		m_pitchSync = m_loadPending = false;
 	else if (edge && !phase)
