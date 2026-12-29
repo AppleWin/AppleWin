@@ -624,13 +624,6 @@ namespace
 	const std::array<int, 4> zeroCaps{0};
 }
 
-bool SSI263Synth::Codes::Equals(const Codes& other) const
-{
-	return m_f1 == other.m_f1 && m_f2 == other.m_f2 && m_f2q == other.m_f2q &&
-		m_f3 == other.m_f3 && m_f4 == other.m_f4 && m_filterAmp == other.m_filterAmp &&
-		m_voiceAmp == other.m_voiceAmp && m_fricAmp == other.m_fricAmp;
-}
-
 int SSI263Synth::Tract::Saturate(int64_t value)
 {
 	return static_cast<int>((value < -8388608 ? -8388608 : value > 8388607 ? 8388607 : value));

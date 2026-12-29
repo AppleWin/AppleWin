@@ -87,15 +87,19 @@ private:
 
 	struct Codes
 	{
-		int m_f1 = 0;
-		int m_f2 = 0;
-		int m_f2q = 0;
-		int m_f3 = 0;
-		int m_f4 = 0;
-		int m_filterAmp = 0;
-		int m_voiceAmp = 0;
-		int m_fricAmp = 0;
-		bool Equals(const Codes& other) const;
+		uint8_t m_f1 = 0;
+		uint8_t m_f2 = 0;
+		uint8_t m_f2q = 0;
+		uint8_t m_f3 = 0;
+		uint8_t m_f4 = 0;
+		uint8_t m_filterAmp = 0;
+		uint8_t m_voiceAmp = 0;
+		uint8_t m_fricAmp = 0;
+		bool Equals(const Codes& other) const
+		{
+			static_assert(sizeof(Codes) == 8, "Codes must be 8 bytes");
+			return std::memcmp(this, &other, sizeof(Codes)) == 0;
+		}
 	};
 
 	struct FilterEvent
