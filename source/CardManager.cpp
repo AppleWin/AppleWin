@@ -36,6 +36,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "Disk.h"
 #include "FourPlay.h"
 #include "Harddisk.h"
+#include "Appletini.h"
 #include "Mockingboard.h"
 #include "MouseInterface.h"
 #include "ParallelPrinter.h"
@@ -75,6 +76,9 @@ void CardManager::InsertInternal(UINT slot, SS_CARDTYPE type)
 		_ASSERT(m_pParallelPrinterCard == NULL);
 		if (m_pParallelPrinterCard) break;	// Only support one Printer card
 		m_slot[slot] = m_pParallelPrinterCard = new ParallelPrinterCard(slot);
+		break;
+	case CT_Appletini:
+		m_slot[slot] = new AppletiniCard(slot);
 		break;
 	case CT_GenericHDD:
 		m_slot[slot] = new HarddiskInterfaceCard(slot);
@@ -375,7 +379,8 @@ bool CardManager::IsSingleInstanceCard(SS_CARDTYPE card)
 	CT_SNESMAX,
 	CT_Uthernet,
 	CT_Uthernet2,
-	CT_VidHD
+	CT_VidHD,
+	CT_Appletini,		// slot 7 only
 	};
 
 	for (int i = 0; i < std::size(uniqueCards); i++)
@@ -428,6 +433,7 @@ void CardManager::GetCardChoicesForSlot(const UINT slot, const SS_CARDTYPE currC
 	//	CT_RamWorksIII,
 	//	CT_LanguageCardIIe,
 	//	CT_BreakpointCard,
+	CT_Appletini,		// slot 7 only
 	};
 
 	choicesList.clear();
@@ -462,6 +468,9 @@ void CardManager::GetCardChoicesForSlot(const UINT slot, const SS_CARDTYPE currC
 				continue;	// Already have a Uthernet2 card selected in another slot, so prevent Uthernet
 			if (thisCard == CT_Uthernet2 && haveCard[CT_Uthernet] != kInvalidSlot && haveCard[CT_Uthernet] != slot)
 				continue;	// Already have a Uthernet card selected in another slot, so prevent Uthernet2
+
+			if (thisCard == CT_Appletini && slot != 7)
+				continue;
 
 			if (IsSingleInstanceCard(thisCard) && haveCard[thisCard] != kInvalidSlot && haveCard[thisCard] != slot)
 				continue;

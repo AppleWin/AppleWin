@@ -46,6 +46,7 @@ private:
 
 	static INT_PTR CALLBACK DlgProcDisk2(HWND hWnd, UINT message, WPARAM wparam, LPARAM lparam);
 	INT_PTR DlgProcDisk2Internal(HWND hWnd, UINT message, WPARAM wparam, LPARAM lparam);
+	static INT_PTR CALLBACK DlgProcAppletini(HWND hWnd, UINT message, WPARAM wparam, LPARAM lparam);
 	static INT_PTR CALLBACK DlgProcHarddisk(HWND hWnd, UINT message, WPARAM wparam, LPARAM lparam);
 	INT_PTR DlgProcHarddiskInternal(HWND hWnd, UINT message, WPARAM wparam, LPARAM lparam);
 	static INT_PTR CALLBACK DlgProcSSC(HWND hWnd, UINT message, WPARAM wparam, LPARAM lparam);
@@ -85,6 +86,7 @@ private:
 	void DlgRamWorks3OK(HWND hWnd);
 
 	void ConfigResetDisk2(UINT slot);
+	void ConfigResetAppletini(UINT slot);
 	void ConfigResetHarddisk(UINT slot);
 	void ConfigResetSSC(UINT slot);
 	void ConfigResetPrinter(UINT slot);

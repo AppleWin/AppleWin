@@ -12,6 +12,7 @@
 #include "Tfe/PCapBackend.h"
 #include "DXSoundBuffer.h"
 #include "../resource/resource.h"
+#include "../Appletini/AppletiniDisplay.h"
 
 // Win32Frame methods are implemented in AppleWin, WinFrame and WinVideo.
 // in time they should be brought together and more freestanding functions added to Win32Frame.
@@ -535,14 +536,24 @@ void Win32Frame::VideoPresentScreen()
 		int hdest = g_nViewportCY;
 
 		SetStretchBltMode(hFrameDC, COLORONCOLOR);
-		StretchBlt(
-			hFrameDC,
-			xdest, ydest,
-			wdest, hdest,
-			g_hDeviceDC,
-			xSrc, ySrc,
-			video.GetFrameBufferBorderlessWidth(), video.GetFrameBufferBorderlessHeight(),
-			SRCCOPY);
+        const AppletiniFrame appletini = AppletiniDisplayFrame();
+        if (appletini.pixels)
+        {
+            BITMAPINFO bmi = {};
+            bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+            bmi.bmiHeader.biWidth = appletini.width;
+            bmi.bmiHeader.biHeight = -static_cast<LONG>(appletini.height);
+            bmi.bmiHeader.biPlanes = 1;
+            bmi.bmiHeader.biBitCount = 32;
+            bmi.bmiHeader.biCompression = BI_RGB;
+            StretchDIBits(hFrameDC, xdest, ydest, wdest, hdest, 0, 0,
+                appletini.width, appletini.height, appletini.pixels, &bmi, DIB_RGB_COLORS, SRCCOPY);
+        }
+        else
+        {
+            StretchBlt(hFrameDC, xdest, ydest, wdest, hdest, g_hDeviceDC, xSrc, ySrc,
+                video.GetFrameBufferBorderlessWidth(), video.GetFrameBufferBorderlessHeight(), SRCCOPY);
+        }
 	}
 
 #ifdef NO_DIRECT_X

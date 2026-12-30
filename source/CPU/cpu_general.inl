@@ -97,6 +97,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 			{																			\
 				memdirty[addr >> 8] = 0xFF;												\
 				LPBYTE page = memwrite[addr >> 8];										\
+				if (page && g_appletiniWriteObserver) g_appletiniWriteObserver(addr, (BYTE)(a), page, uExecutedCycles);	\
 				if (page)																\
 					*(page+(addr & 0xFF)) = (BYTE)(a);									\
 				else if ((addr & 0xF000) == APPLE_IO_BEGIN)								\
@@ -107,6 +108,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 			{																			\
 				memdirty[addr >> 8] = 0xFF;												\
 				LPBYTE page = memwrite[addr >> 8];										\
+				if (page && g_appletiniWriteObserver) g_appletiniWriteObserver(addr, (BYTE)(a), page, uExecutedCycles);	\
 				if (page) {																\
 					*(page+(addr & 0xFF)) = (BYTE)(a);									\
 					if (memVidHD)											/* GH#997 */\
@@ -122,6 +124,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 			else {																		\
 				memdirty[addr >> 8] = 0xFF;												\
 				LPBYTE page = memwrite[addr >> 8];										\
+				if (page && g_appletiniWriteObserver) g_appletiniWriteObserver(addr, (BYTE)(a), page, uExecutedCycles);	\
 				if (page) {																\
 					*(page+(addr & 0xFF)) = (BYTE)(a);									\
 					if (memVidHD)											/* GH#997 */\

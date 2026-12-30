@@ -21,6 +21,7 @@ void NTSC_VideoInitAppleType();
 void NTSC_VideoInitChroma();
 void NTSC_VideoUpdateCycles(UINT cycles6502);
 void NTSC_VideoRedrawWholeScreen();
+void NTSC_RenderAppletiniField(uint32_t videoMode);
 
 void NTSC_SetRefreshRate(VideoRefreshRate_e rate);
 UINT NTSC_GetCyclesPerFrame();

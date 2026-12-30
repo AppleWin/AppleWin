@@ -48,6 +48,9 @@ extern LPBYTE     memwrite[0x100];
 extern BYTE       memreadPageType[0x100];
 extern LPBYTE     mem;
 extern LPBYTE     memdirty;
+using AppletiniWriteObserver = void (*)(WORD address, BYTE value, LPBYTE writePage, ULONG cycles);
+extern AppletiniWriteObserver g_appletiniWriteObserver;
+LPBYTE MemGetVideoAuxPtr(WORD address);
 extern LPBYTE     memVidHD;
 
 #ifdef RAMWORKS
@@ -55,7 +58,7 @@ const UINT kMaxExMemoryBanks = 256;	// 256 * aux mem(64K) + main mem(64K) = 16MB
 const UINT kDefaultExMemoryBanksRealRW3 = 16;	// Real RamWorks III would default to 1MB
 #endif
 
-void	RegisterIoHandler(UINT uSlot, iofunction IOReadC0, iofunction IOWriteC0, iofunction IOReadCx, iofunction IOWriteCx, LPVOID lpSlotParameter, BYTE* pExpansionRom);
+void	RegisterIoHandler(UINT uSlot, iofunction IOReadC0, iofunction IOWriteC0, iofunction IOReadCx, iofunction IOWriteCx, LPVOID lpSlotParameter, BYTE* pExpansionRom, iofunction IOExpansion = NULL);
 void	UnregisterIoHandler(UINT uSlot);
 
 void    MemDestroy ();
@@ -63,6 +66,8 @@ bool	MemCheckSLOTC3ROM();
 bool	MemCheckINTCXROM();
 LPBYTE  MemGetAuxPtrWithLC(const WORD offset);
 LPBYTE  MemGetAuxPtr(const WORD offset);
+// Main or physical auxiliary bank below $C000. The pointer is valid to the end of this page.
+LPBYTE MemGetPhysicalRamPtr(bool aux, UINT bank, WORD address, bool write = false);
 LPBYTE  MemGetMainPtrWithLC(const WORD offset);
 LPBYTE  MemGetMainPtr(const WORD offset);
 LPBYTE  MemGetBankPtr(const UINT nBank, const bool isSaveSnapshotOrDebugging = true);
@@ -110,6 +115,7 @@ BYTE __stdcall MemSetPaging(WORD pc, WORD addr, BYTE bWrite, BYTE d, ULONG nExec
 BYTE __stdcall IO_F8xx(WORD programcounter, WORD address, BYTE write, BYTE value, ULONG nCycles);
 
 void	SetExpansionMemType(const SS_CARDTYPE type, bool updateRegistry=true);
+SS_CARDTYPE MemGetEffectiveAuxType();
 SS_CARDTYPE GetCurrentExpansionMemType();
 
 UINT	GetRamWorksMemorySize();

@@ -39,6 +39,12 @@
     <ClInclude Include="resource\winres.h" />
     <ClInclude Include="source\6522.h" />
     <ClInclude Include="source\6821.h" />
+    <ClInclude Include="source\Appletini\AppletiniDisplay.h" />
+    <ClInclude Include="source\Appletini\AppletiniMemoryApi.h" />
+    <ClInclude Include="source\Appletini\AppletiniSmartPort.h" />
+    <ClInclude Include="source\Appletini\AppletiniTextOverlay.h" />
+    <ClInclude Include="source\Appletini\AppletiniTextOverlayFont.h" />
+    <ClInclude Include="source\Appletini\AppletiniVideo.h" />
     <ClInclude Include="source\AY8910.h" />
     <ClInclude Include="source\Card.h" />
     <ClInclude Include="source\CardManager.h" />
@@ -90,6 +96,7 @@
     <ClInclude Include="source\DiskLog.h" />
     <ClInclude Include="source\FourPlay.h" />
     <ClInclude Include="source\FrameBase.h" />
+    <ClInclude Include="source\Appletini.h" />
     <ClInclude Include="source\Harddisk.h" />
     <ClInclude Include="source\Interface.h" />
     <ClInclude Include="source\Joystick.h" />
@@ -164,6 +171,10 @@
   <ItemGroup>
     <ClCompile Include="source\6522.cpp" />
     <ClCompile Include="source\6821.cpp" />
+    <ClCompile Include="source\Appletini\AppletiniDisplay.cpp" />
+    <ClCompile Include="source\Appletini\AppletiniTextOverlay.cpp" />
+    <ClCompile Include="source\Appletini\AppletiniTextOverlayFont.cpp" />
+    <ClCompile Include="source\Appletini\AppletiniVideo.cpp" />
     <ClCompile Include="source\AY8910.cpp" />
     <ClCompile Include="source\Card.cpp" />
     <ClCompile Include="source\CardManager.cpp" />
@@ -205,6 +216,7 @@
     <ClCompile Include="source\DiskFormatTrack.cpp" />
     <ClCompile Include="source\DiskImage.cpp" />
     <ClCompile Include="source\DiskImageHelper.cpp" />
+    <ClCompile Include="source\Appletini.cpp" />
     <ClCompile Include="source\Harddisk.cpp" />
     <ClCompile Include="source\Joystick.cpp" />
     <ClCompile Include="source\Keyboard.cpp" />
@@ -333,6 +345,8 @@
     <None Include="resource\Freezes_Non-autostart_F8_Rom.rom" />
     <None Include="resource\HDC-SmartPort.bin" />
     <None Include="resource\Hddrvr-v2.bin" />
+    <None Include="resource\Appletini_C700.rom" />
+    <None Include="resource\Appletini_C800.rom" />
     <None Include="resource\Hddrvr.bin" />
     <None Include="resource\Mockingboard-D.rom" />
     <None Include="resource\MouseInterface.rom" />

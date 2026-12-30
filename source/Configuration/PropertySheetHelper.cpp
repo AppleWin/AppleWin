@@ -430,6 +430,9 @@ void CPropertySheetHelper::ApplyNewConfigFromSnapshot()
 			dynamic_cast<MockingboardCard&>(GetCardMgr().GetRef(slot)).SetSocketSSI263(1, config.m_Mockingboard[slot].ssi263B);
 			dynamic_cast<MockingboardCard&>(GetCardMgr().GetRef(slot)).SetSocketSC01(config.m_Mockingboard[slot].sc01);
 		}
+
+		if (config.m_Slot[slot] == CT_Appletini)
+			dynamic_cast<AppletiniCard&>(GetCardMgr().GetRef(slot)).ApplySettings(config.m_appletini);
 	}
 
 	SetRamWorksMemorySize(config.m_RamWorksMemorySize);
@@ -519,6 +522,9 @@ bool CPropertySheetHelper::HardwareConfigChanged(HWND hWnd)
 			strMsgMain += GetSlot(SLOT_AUX);
 		else if (m_ConfigNew.m_SlotAux == CT_RamWorksIII && CONFIG_CHANGED(m_RamWorksMemorySize))
 			strMsgMain += ". RamWorks III memory size changed\n";
+
+		if (m_ConfigNew.m_Slot[SLOT7] == CT_Appletini && CONFIG_CHANGED(m_appletini.ramWorksMB))
+			strMsgMain += ". Appletini RamWorks configuration changed\n";
 
 		if (memcmp(m_ConfigOld.m_SaturnMemorySize, m_ConfigNew.m_SaturnMemorySize, sizeof(m_ConfigOld.m_SaturnMemorySize)) != 0)
 		{

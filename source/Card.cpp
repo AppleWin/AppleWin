@@ -20,6 +20,7 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
 #include "StdAfx.h"
 #include "Card.h"
+#include "Appletini.h"
 
 #include "Uthernet1.h"
 #include "Uthernet2.h"
@@ -142,6 +143,8 @@ std::string Card::GetCardName(const SS_CARDTYPE cardType)
 		return MockingboardCard::GetSnapshotCardName();
 	case CT_GenericPrinter:
 		return ParallelPrinterCard::GetSnapshotCardName();
+	case CT_Appletini:
+		return AppletiniCard::GetSnapshotCardName();
 	case CT_GenericHDD:
 		return HarddiskInterfaceCard::GetSnapshotCardName();
 	case CT_GenericClock:
@@ -201,6 +204,8 @@ SS_CARDTYPE Card::GetCardType(const std::string & card)
 		return CT_SAM;
 	else if (card == Disk2InterfaceCard::GetSnapshotCardName() || card == Disk2InterfaceCard::GetSnapshotCardNameOld())
 		return CT_Disk2;
+	else if (card == AppletiniCard::GetSnapshotCardName())
+		return CT_Appletini;
 	else if (card == HarddiskInterfaceCard::GetSnapshotCardName() || card == HarddiskInterfaceCard::GetSnapshotCardNameOld())
 		return CT_GenericHDD;
 	else if (card == Uthernet1::GetSnapshotCardName())
