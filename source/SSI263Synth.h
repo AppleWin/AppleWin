@@ -195,4 +195,5 @@ private:
 	int m_glideMoveLeft = 8;
 	bool m_glideRateClk = false;
 	bool m_pitchSeeded = false;
+	bool m_dirty = true;
 };
