@@ -8,6 +8,24 @@ https://github.com/AppleWin/AppleWin/issues/new
 
 Tom Charlesworth
 
+1.33.0.0 - 30 Dec 2026
+---------------------
+- [Change #1544] Add Appletini ONE card support in slot 7 for the enhanced Apple IIe. [@hasseily]
+  - Select via the Slots dialog or start AppleWin with -s7 appletini.
+  - It acts as a SmartPort hard disk controller, a cycle-accurate enhanced video display adaptor and CPU accelerator.
+  - For the Apple IIe: extended aux video modes and a RamWorks auxiliary memory card.
+- [Change #1536, #175] Improved SSI263 emulation. [@hasseily]
+  - SSI263 speech uses a circuit model with pitch, articulation, amplitude and filter controls. It no longer uses recorded phonemes.
+  - SC01 still based on SSI263.
+- [Change #1540] Fix for save-state offering the previous disk's save-state name when the new disk is in the same folder. [@AbelAngelis]
+- [Change #1512] Saved screenshot image format - change from bmp to png. [@randall-frank]
+- [Change #1532] Extend Input Config GUI for hooking system keys (eg. Alt+Tab) and Alt+Enter behaviour.
+  - Default to not hooking system keys, ie. hook filter is off (improves Visual Studio debugging experience).
+- [Change #1543] Update zlib|minizip to use zlib-1.4. [@kiyolee]
+- [Change] Update CONTRIBUTING.md with AI Tool Use Policy.
+- [Bug] Fix for noise on Speaker audio after CTRL+RESET (via CTRL+F2, not CTRL+BREAK).
+
+
 1.32.1.0 - 4 Oct 2026
 ---------------------
 - [Change #121] Add config GUI (and save-state) support for the Shift Key Mod.
