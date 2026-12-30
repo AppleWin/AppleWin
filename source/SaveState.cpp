@@ -186,6 +186,7 @@ void Snapshot_GetDefaultFilenameAndPath(std::string& defaultFilename, std::strin
 
 // Called by Disk2InterfaceCard::InsertDisk() and HD_Insert() after a successful insertion
 // Called by Disk2InterfaceCard::EjectDisk() and HD_Unplug()
+// Called by Disk2InterfaceCard::DriveSwap()
 // Called by RepeatInitialization() when Harddisk Controller card is disabled
 void Snapshot_UpdatePath()
 {
@@ -193,11 +194,15 @@ void Snapshot_UpdatePath()
 	std::string defaultPath;
 	Snapshot_GetDefaultFilenameAndPath(defaultFilename, defaultPath);
 
-	if (defaultPath.empty() || g_strSaveStatePath == defaultPath)
+	if (defaultPath.empty())
 		return;
 
 	if (!defaultFilename.empty())
 		defaultFilename += ".aws.yaml";
+
+	// GH#1540: also update when a different image from the same folder is inserted
+	if (g_strSaveStatePath == defaultPath && g_strSaveStateFilename == defaultFilename)
+		return;
 
 	Snapshot_SetFilename(defaultFilename, defaultPath);
 }
