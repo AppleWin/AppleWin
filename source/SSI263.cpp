@@ -439,7 +439,7 @@ void SSI263::AdvanceSynthesis()
 		m_timing.responseReloaded = false;
 		m_timing.durationReloaded = false;
 	}
-	if (m_type == SSI263Empty && !m_votraxSynthStarted)
+	if ((m_type == SSI263Empty || (!m_chipActive && !m_timing.responseActive)) && !m_votraxSynthStarted)
 		return;
 
 	const uint32_t chipClock = (uint32_t)(Get6502BaseClock() + 0.5);

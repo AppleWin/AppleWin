@@ -575,8 +575,8 @@ void SSI263Synth::Source::Tick(const Control& control, int inflection)
 		m_voiceLeft = 4 * (4096 - inflection);
 		if (!ResetVoice(control))
 			m_voiceToggle = !m_voiceToggle;
+		Settle(control);
 	}
-	Settle(control);
 	if (poweredDown)
 		m_pitchSync = m_loadPending = false;
 	else if (edge && !phase)
@@ -622,13 +622,6 @@ namespace
 	const std::array<int, 4> f4Caps{200, 400, 820, 1620};
 	const std::array<int, 4> ampCaps{76, 150, 300, 600};
 	const std::array<int, 4> zeroCaps{0};
-}
-
-bool SSI263Synth::Codes::Equals(const Codes& other) const
-{
-	return m_f1 == other.m_f1 && m_f2 == other.m_f2 && m_f2q == other.m_f2q &&
-		m_f3 == other.m_f3 && m_f4 == other.m_f4 && m_filterAmp == other.m_filterAmp &&
-		m_voiceAmp == other.m_voiceAmp && m_fricAmp == other.m_fricAmp;
 }
 
 int SSI263Synth::Tract::Saturate(int64_t value)
