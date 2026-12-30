@@ -37,9 +37,9 @@ Peripheral cards and add-on hardware supported:
 Running
 =======
 
-Download latest (stable) release: [AppleWin v1.32.0.0](https://github.com/AppleWin/AppleWin/releases/download/v1.32.0.0/AppleWin1.32.0.0.zip)
+Download latest (stable) release: [AppleWin v1.32.1.0](https://github.com/AppleWin/AppleWin/releases/download/v1.32.1.0/AppleWin1.32.1.0.zip)
 
-Release Notes: [v1.32.0.0](https://github.com/AppleWin/AppleWin/releases/tag/v1.32.0.0)
+Release Notes: [v1.32.1.0](https://github.com/AppleWin/AppleWin/releases/tag/v1.32.1.0)
 
 
 Building
