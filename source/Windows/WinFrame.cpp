@@ -646,8 +646,8 @@ void Win32Frame::GetTrackSector(UINT slot, int& drive1Track, int& drive2Track, i
 
 	Disk2InterfaceCard& disk2Card = dynamic_cast<Disk2InterfaceCard&>(GetCardMgr().GetRef(slot));
 	activeFloppy = disk2Card.GetCurrentDrive();
-	drive1Track = disk2Card.GetTrack(DRIVE_1);
-	drive2Track = disk2Card.GetTrack(DRIVE_2);
+	drive1Track = disk2Card.GetQuarterTrack(DRIVE_1);
+	drive2Track = disk2Card.GetQuarterTrack(DRIVE_2);
 
 	// Probe known OS's for default Slot/Track/Sector
 	const bool isProDOS = ReadByteFromMemory(0xBF00) == 0x4C;
@@ -712,7 +712,7 @@ void Win32Frame::GetTrackSector(UINT slot, int& drive1Track, int& drive2Track, i
 
 void Win32Frame::CreateTrackSectorStrings(int track, int sector, std::string& strTrack, std::string& strSector)
 {
-	strTrack = StrFormat("%2d", track);
+	strTrack = StrFormat("%d.%02d", track / 4, (track % 4) * 25);	// track is in quarter tracks
 	strSector = (sector < 0) ? "??" : StrFormat("%2d", sector);
 }
 
@@ -721,8 +721,9 @@ void Win32Frame::DrawTrackSector(HDC dc, UINT slot, int drive1Track, int drive1S
 	const int x = buttonx;
 	const int y = buttony + BUTTONS * BUTTONCY + 1;
 
-	const UINT yOffsetSlotNTrackInfo = (slot == SLOT6) ? yOffsetSlot6TrackInfo : yOffsetSlot5TrackInfo;
-	const UINT yOffsetSlotNSectorInfo = yOffsetSlotNTrackInfo + smallfontHeight;
+	const UINT yOffsetSlotNTrackInfo = (slot == SLOT6) ? yOffsetSlot6TrackInfo : D2FullUI::yOffsetSlot5TrackInfo;
+	const UINT yOffsetSlotNTrack2Info = (slot == SLOT6) ? D2FullUI::yOffsetSlot6Track2Info : D2FullUI::yOffsetSlot5Track2Info;
+	const UINT yOffsetSlotNSectorInfo = (slot == SLOT6) ? yOffsetSlot6SectorInfo : D2FullUI::yOffsetSlot5SectorInfo;
 
 	// Erase background (TrackInfo + SectorInfo)
 	SelectObject(dc, GetStockObject(NULL_PEN));
@@ -739,11 +740,11 @@ void Win32Frame::DrawTrackSector(HDC dc, UINT slot, int drive1Track, int drive1S
 	std::string text;
 	text = "T" + strTrackDrive1;
 	TextOut(dc, x + 6, y + yOffsetSlotNTrackInfo, text.c_str(), (int)text.length());
+	text = "T" + strTrackDrive2;
+	TextOut(dc, x + 6, y + yOffsetSlotNTrack2Info, text.c_str(), (int)text.length());
 	text = "S" + strSectorDrive1;
 	TextOut(dc, x + 6, y + yOffsetSlotNSectorInfo, text.c_str(), (int)text.length());
 
-	text = "T" + strTrackDrive2;
-	TextOut(dc, x + 26, y + yOffsetSlotNTrackInfo, text.c_str(), (int)text.length());
 	text = "S" + strSectorDrive2;
 	TextOut(dc, x + 26, y + yOffsetSlotNSectorInfo, text.c_str(), (int)text.length());
 }
@@ -2928,7 +2929,7 @@ void Win32Frame::SetupTooltipControls()
 		{
 			toolinfo.uId = TTID_SLOT6_TRK_SEC_INFO;
 			toolinfo.rect.top = BUTTONY + BUTTONS * BUTTONCY + 1 + yOffsetSlot6TrackInfo;
-			toolinfo.rect.bottom = toolinfo.rect.top + smallfontHeight * 2;
+			toolinfo.rect.bottom = toolinfo.rect.top + smallfontHeight * 3;
 			SendMessage(tooltipwindow, TTM_ADDTOOL, 0, (LPARAM)&toolinfo);
 		}
 
@@ -2936,7 +2937,7 @@ void Win32Frame::SetupTooltipControls()
 		{
 			toolinfo.uId = TTID_SLOT5_TRK_SEC_INFO;
 			toolinfo.rect.top = BUTTONY + BUTTONS * BUTTONCY + 1 + yOffsetSlot5TrackInfo;
-			toolinfo.rect.bottom = toolinfo.rect.top + smallfontHeight * 2;
+			toolinfo.rect.bottom = toolinfo.rect.top + smallfontHeight * 3;
 			SendMessage(tooltipwindow, TTM_ADDTOOL, 0, (LPARAM)&toolinfo);
 		}
 	}

@@ -204,12 +204,14 @@ private:
 	struct D2FullUI	// Disk II full UI
 	{
 		static const UINT yOffsetSlot6TrackInfo = 35;
-		static const UINT yOffsetSlot6SectorInfo = yOffsetSlot6TrackInfo + smallfontHeight;
+		static const UINT yOffsetSlot6Track2Info = yOffsetSlot6TrackInfo + smallfontHeight;	// drive 2's track under drive 1's (quarter tracks are wider)
+		static const UINT yOffsetSlot6SectorInfo = yOffsetSlot6Track2Info + smallfontHeight;
 		static const UINT yOffsetSlot5Label = yOffsetSlot6SectorInfo + smallfontHeight + 3;
 		static const UINT yOffsetSlot5LEDNumbers = yOffsetSlot5Label + smallfontHeight + 1;
 		static const UINT yOffsetSlot5LEDs = yOffsetSlot5LEDNumbers + 1;
 		static const UINT yOffsetSlot5TrackInfo = yOffsetSlot5LEDs + smallfontHeight;
-		static const UINT yOffsetSlot5SectorInfo = yOffsetSlot5TrackInfo + smallfontHeight;
+		static const UINT yOffsetSlot5Track2Info = yOffsetSlot5TrackInfo + smallfontHeight;
+		static const UINT yOffsetSlot5SectorInfo = yOffsetSlot5Track2Info + smallfontHeight;
 	};
 	// 2x (or more) Windowed mode: Disk II LEDs only (no track/sector info)
 	struct D2CompactUI	// Disk II compact UI
