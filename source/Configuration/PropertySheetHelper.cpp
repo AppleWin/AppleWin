@@ -26,6 +26,8 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 #include "PropertySheet.h"
 #include "PropertySheetHelper.h"
 
+#include <shlobj.h>
+
 #include "../Windows/AppleWin.h"	// g_nAppMode, g_uScrollLockToggle, sg_PropertySheet
 #include "../CardManager.h"
 #include "../Memory.h"
@@ -184,17 +186,17 @@ void CPropertySheetHelper::SaveStateUpdate()
 }
 
 // NB. OK'ing this property sheet will call SaveStateUpdate()->Snapshot_SetFilename() with this new path & filename
-bool CPropertySheetHelper::SaveStateSelectImage(HWND hWindow, const char* pszTitle, bool bSave)
+bool CPropertySheetHelper::SaveStateSelectImage(HWND hWindow, const char* pszTitle, bool bSave, const std::string& initialDir/*=""*/, const std::string& initialFilename/*=""*/)
 {
 	// Whenever harddisks/disks are inserted (or removed) and *if path has changed* then:
 	// . Snapshot's path & Snapshot's filename will be updated to reflect the new defaults.
 
-	std::string szDirectory = Snapshot_GetPath();
+	std::string szDirectory = initialDir.empty() ? Snapshot_GetPath() : initialDir;
 	if (szDirectory.empty())
 		szDirectory = g_sCurrentDir;
 
 	char szFilename[MAX_PATH];
-	strcpy(szFilename, Snapshot_GetFilename().c_str());
+	StringCbCopy(szFilename, sizeof(szFilename), initialFilename.empty() ? Snapshot_GetFilename().c_str() : initialFilename.c_str());
 
 	//
 
@@ -255,6 +257,254 @@ bool CPropertySheetHelper::SaveStateSelectImage(HWND hWindow, const char* pszTit
 
 	m_bSSNewFilename = bRes;
 	return bRes;
+}
+
+//===========================================================================
+// Save State options
+
+#define REGVALUE_SAVESTATE_FOLDER "Save State Folder"
+#define REGVALUE_SAVESTATE_NAMEMODE "Save State Name"
+#define REGVALUE_SAVESTATE_TYPEDNAME "Save State Typed Name"
+#define REGVALUE_SAVESTATE_NUMBERING "Save State Numbering"
+
+// The default folder is stored as just this name, so that it always stays next to the executable
+static const char kSaveStateDefaultFolder[] = "SaveStates";
+
+std::string SaveStateOptions::GetDefaultFolder()
+{
+	return g_sProgramDir + kSaveStateDefaultFolder;
+}
+
+SaveStateOptions SaveStateOptions::GetDefaults()
+{
+	SaveStateOptions options;
+	options.folder = GetDefaultFolder();
+	return options;
+}
+
+SaveStateOptions SaveStateOptions::Load()
+{
+	SaveStateOptions options = GetDefaults();
+
+	uint32_t value = 0;
+	if (!RegLoadValue(REG_CONFIG, REGVALUE_SAVESTATE_NAMEMODE, true, &value))
+		return options;		// Never saved, so use the defaults
+	if (value < SS_NAME_NUM)
+		options.nameMode = value;
+
+	char buffer[MAX_PATH];
+	RegLoadString(REG_CONFIG, REGVALUE_SAVESTATE_FOLDER, true, buffer, MAX_PATH, "");
+	if (strcmp(buffer, kSaveStateDefaultFolder) != 0)
+		options.folder = buffer;
+
+	RegLoadString(REG_CONFIG, REGVALUE_SAVESTATE_TYPEDNAME, true, buffer, MAX_PATH, "");
+	options.typedName = buffer;
+
+	if (RegLoadValue(REG_CONFIG, REGVALUE_SAVESTATE_NUMBERING, true, &value))
+		options.numbering = value != 0;
+
+	return options;
+}
+
+void SaveStateOptions::Save() const
+{
+	const bool isDefaultFolder = _stricmp(folder.c_str(), GetDefaultFolder().c_str()) == 0;
+	RegSaveString(REG_CONFIG, REGVALUE_SAVESTATE_FOLDER, true, isDefaultFolder ? kSaveStateDefaultFolder : folder);
+	RegSaveValue(REG_CONFIG, REGVALUE_SAVESTATE_NAMEMODE, true, nameMode);
+	RegSaveString(REG_CONFIG, REGVALUE_SAVESTATE_TYPEDNAME, true, typedName);
+	RegSaveValue(REG_CONFIG, REGVALUE_SAVESTATE_NUMBERING, true, numbering);
+}
+
+//===========================================================================
+// Quick save/load state (F11/F12)
+
+// Inserting a disk can change the current save-state filename, so F12 needs its own record of the last saved file
+#define REGVALUE_SAVESTATE_LASTSAVED "Save State Last Saved"
+
+static const char kSaveStateExt[] = ".aws.yaml";
+
+// EG. "Game_012.aws.yaml" -> "Game"
+static std::string GetSaveStateBaseName(const std::string& filename)
+{
+	const size_t extLen = strlen(kSaveStateExt);
+	std::string base = filename;
+	if (base.size() > extLen && _stricmp(base.c_str() + base.size() - extLen, kSaveStateExt) == 0)
+		base.resize(base.size() - extLen);
+
+	const size_t idx = base.find_last_not_of("0123456789");
+	if (idx != std::string::npos && idx > 0 && base[idx] == '_' && base.size() - idx > 3)	// _NNN: 3 digits or more
+		base.resize(idx);
+	return base;
+}
+
+// The most recent save-state of the same program (<base>.aws.yaml or <base>_NNN.aws.yaml) that is still in the folder
+static std::string FindPreviousSaveState(const std::string& pathname)
+{
+	const size_t idx = pathname.find_last_of(PATH_SEPARATOR);
+	const std::string folder = (idx == std::string::npos) ? "" : pathname.substr(0, idx + 1);
+	const std::string base = GetSaveStateBaseName(pathname.substr(folder.size()));
+
+	std::string newest;
+	FILETIME newestTime = { 0, 0 };
+	WIN32_FIND_DATA fd;
+	HANDLE hFind = FindFirstFile((folder + base + "*" + kSaveStateExt).c_str(), &fd);
+	if (hFind == INVALID_HANDLE_VALUE)
+		return newest;
+
+	do
+	{
+		if ((fd.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) || _stricmp(GetSaveStateBaseName(fd.cFileName).c_str(), base.c_str()) != 0)
+			continue;
+
+		if (newest.empty() || CompareFileTime(&fd.ftLastWriteTime, &newestTime) > 0)
+		{
+			newest = folder + fd.cFileName;
+			newestTime = fd.ftLastWriteTime;
+		}
+	}
+	while (FindNextFile(hFind, &fd));
+
+	FindClose(hFind);
+	return newest;
+}
+
+// Name of the image (without extension) in drive 1 or 2. The Disk II card in slot 6 has priority.
+static std::string GetDiskImageName(const int drive)
+{
+	const UINT slots[] = { SLOT6, SLOT5, SLOT4, SLOT3, SLOT2, SLOT7, SLOT1 };
+	for (UINT slot : slots)
+	{
+		if (GetCardMgr().QuerySlot(slot) != CT_Disk2)
+			continue;
+
+		const std::string& name = dynamic_cast<Disk2InterfaceCard&>(GetCardMgr().GetRef(slot)).GetBaseName(drive);
+		if (!name.empty())
+			return name;
+	}
+	return "";
+}
+
+// Replace the characters that Windows doesn't allow in a filename
+static std::string CleanFilename(const std::string& name)
+{
+	std::string result;
+	for (char c : name)
+		result += (strchr("\\/:*?\"<>|", c) || (unsigned char)c < ' ') ? '_' : c;
+
+	while (!result.empty() && (result.back() == ' ' || result.back() == '.'))
+		result.pop_back();
+	while (!result.empty() && result.front() == ' ')
+		result.erase(0, 1);
+	return result;
+}
+
+// Next free number for <base>_NNN.aws.yaml in the folder
+static UINT GetNextSaveStateNumber(const std::string& folder, const std::string& base)
+{
+	UINT highest = 0;
+	WIN32_FIND_DATA fd;
+	HANDLE hFind = FindFirstFile((folder + base + "_*" + kSaveStateExt).c_str(), &fd);
+	if (hFind == INVALID_HANDLE_VALUE)
+		return 1;
+
+	do
+	{
+		const std::string name = fd.cFileName;
+		const size_t start = base.size() + 1;
+		const size_t extLen = strlen(kSaveStateExt);
+		if (name.size() <= start + extLen)
+			continue;
+
+		const std::string digits = name.substr(start, name.size() - start - extLen);
+		if (digits.size() > 6 || digits.find_first_not_of("0123456789") != std::string::npos)
+			continue;
+
+		const UINT number = (UINT)strtoul(digits.c_str(), NULL, 10);
+		if (number > highest)
+			highest = number;
+	}
+	while (FindNextFile(hFind, &fd));
+
+	FindClose(hFind);
+	return highest + 1;
+}
+
+// The folder from the Save State options, or else the folder of the current save-state file. Ends with a path separator.
+std::string CPropertySheetHelper::SaveStateGetFolder()
+{
+	std::string folder = SaveStateOptions::Load().folder;
+	if (folder.empty())
+		folder = Snapshot_GetPath();
+	if (folder.empty())
+		folder = g_sCurrentDir;
+	if (!folder.empty() && folder.back() != PATH_SEPARATOR)
+		folder += PATH_SEPARATOR;
+	return folder;
+}
+
+// The filename from the Save State options: the chosen name, or else the typed name, or else the disk in drive 1
+std::string CPropertySheetHelper::SaveStateGetNewFilename(const std::string& folder)
+{
+	const SaveStateOptions options = SaveStateOptions::Load();
+
+	std::string base;
+	if (options.nameMode == SS_NAME_DISK1)
+		base = CleanFilename(GetDiskImageName(DRIVE_1));
+	else if (options.nameMode == SS_NAME_DISK2)
+		base = CleanFilename(GetDiskImageName(DRIVE_2));
+	if (base.empty())
+		base = CleanFilename(options.typedName);
+	if (base.empty())
+		base = CleanFilename(GetDiskImageName(DRIVE_1));
+	if (base.empty())
+		base = "SaveState";
+
+	if (options.numbering)
+		base += StrFormat("_%03u", GetNextSaveStateNumber(folder, base));
+
+	return base + kSaveStateExt;
+}
+
+void CPropertySheetHelper::SaveStateSetLastSaved()
+{
+	RegSaveString(REG_CONFIG, REGVALUE_SAVESTATE_LASTSAVED, true, Snapshot_GetPathname());
+}
+
+// F11: use the folder and filename from the Save State options, without a dialog
+bool CPropertySheetHelper::SaveStateQuick()
+{
+	const std::string folder = SaveStateGetFolder();
+	SHCreateDirectoryEx(NULL, folder.c_str(), NULL);	// The folder may not exist yet
+
+	Snapshot_SetFilename(SaveStateGetNewFilename(folder), folder);
+	RegSaveString(REG_CONFIG, REGVALUE_SAVESTATE_FILENAME, true, Snapshot_GetPathname());
+	SaveStateSetLastSaved();
+	return true;
+}
+
+// F12: select the last saved file, without a dialog.
+// If that file was deleted, select the most recent save-state of the same program.
+bool CPropertySheetHelper::LoadStateQuick(HWND hWindow)
+{
+	char lastSaved[MAX_PATH] = "";
+	RegLoadString(REG_CONFIG, REGVALUE_SAVESTATE_LASTSAVED, true, lastSaved, MAX_PATH, "");
+	std::string pathname = lastSaved[0] ? lastSaved : Snapshot_GetPathname();
+
+	if (GetFileAttributes(pathname.c_str()) == INVALID_FILE_ATTRIBUTES)
+	{
+		const std::string previous = FindPreviousSaveState(pathname);
+		if (previous.empty())
+		{
+			const std::string text = "No save-state was found to load. This file doesn't exist:\n\n" + pathname;
+			MessageBox(hWindow, text.c_str(), "Load State", MB_ICONWARNING | MB_OK | MB_SETFOREGROUND);
+			return false;
+		}
+		pathname = previous;
+	}
+
+	Snapshot_SetFilename(pathname);
+	RegSaveString(REG_CONFIG, REGVALUE_SAVESTATE_FILENAME, true, Snapshot_GetPathname());
+	return true;
 }
 
 // On OK: Optionally post a single "uAfterClose" msg after last page closes

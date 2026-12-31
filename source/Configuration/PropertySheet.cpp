@@ -31,6 +31,8 @@ Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
 
 #include "PropertySheet.h"
 
+#include <shlobj.h>
+
 #include "../Interface.h"
 #include "../Windows/AppleWin.h"
 #include "../resource/resource.h"
@@ -75,6 +77,7 @@ void CPropertySheet::Init()
 
 	m_PropertySheetHelper.ResetPageMask();
 	m_PropertySheetHelper.SaveCurrentConfig();
+	m_PageAdvanced.LoadSaveStateOptions();
 
 	INT_PTR nRes = PropertySheet(&PropSheetHeader);	// Result: 0=Cancel, 1=OK
 }
@@ -84,13 +87,20 @@ uint32_t CPropertySheet::GetVolumeMax()
 	return m_PageConfig.GetVolumeMax();
 }
 
-// Called when F11/F12 is pressed
+// Called when Ctrl+F11/Ctrl+F12 is pressed
 bool CPropertySheet::SaveStateSelectImage(HWND hWindow, bool bSave)
 {
+	const std::string folder = m_PropertySheetHelper.SaveStateGetFolder();
+	if (bSave)
+		SHCreateDirectoryEx(NULL, folder.c_str(), NULL);	// The folder may not exist yet
+
 	if(m_PropertySheetHelper.SaveStateSelectImage(hWindow, bSave ? "Select Save State file"
-																 : "Select Load State file", bSave))
+																 : "Select Load State file", bSave,
+												  folder, bSave ? m_PropertySheetHelper.SaveStateGetNewFilename(folder) : ""))
 	{
 		m_PropertySheetHelper.SaveStateUpdate();
+		if (bSave)
+			m_PropertySheetHelper.SaveStateSetLastSaved();
 		return true;
 	}
 	else
@@ -120,4 +130,6 @@ void CPropertySheet::ApplyConfigAfterClose(UINT bmPages)
 
 	if (bmPages & (1 << PG_ADVANCED))
 		m_PageAdvanced.ApplyConfigAfterClose();
+	else
+		m_PageAdvanced.ApplySaveStateOptions();	// "Reset all to Default" also changes them when the Advanced page wasn't opened
 }
