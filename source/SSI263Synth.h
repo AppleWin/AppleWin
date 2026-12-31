@@ -1,6 +1,7 @@
 #pragma once
 
 #include <array>
+#include <cstring>
 
 // SSI-263 speech from its parameter ROM and an ideal SC-02 prototype circuit.
 // Pitch glide follows the SC-02 prototype counters. Cold state and source

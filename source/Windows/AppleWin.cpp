@@ -514,7 +514,7 @@ static void Shutdown();
 
 int APIENTRY WinMain(HINSTANCE passinstance, HINSTANCE, LPSTR lpCmdLine, int)
 {
-	char startDir[_MAX_PATH];
+	char startDir[MAX_PATH];
 	GetCurrentDirectory(sizeof(startDir), startDir);
 	g_sStartDir = startDir;
 	if (*(g_sStartDir.end()-1) != PATH_SEPARATOR) g_sStartDir += PATH_SEPARATOR;
@@ -575,7 +575,7 @@ int APIENTRY WinMain(HINSTANCE passinstance, HINSTANCE, LPSTR lpCmdLine, int)
 
 static void GetAppleWinVersion()
 {
-    char szPath[_MAX_PATH];
+    char szPath[MAX_PATH];
 
     if (0 == GetModuleFileName(NULL, szPath, sizeof(szPath)))
         strcpy_s(szPath, sizeof(szPath), __argv[0]);
