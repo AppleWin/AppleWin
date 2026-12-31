@@ -21,6 +21,8 @@ Adapted from the Appletini ONE project at https://github.com/hasseily/appletini-
 #include "StdAfx.h"
 #include "SSI263Synth.h"
 
+#include <algorithm>
+
 // Native SSI-263 source and ideal SC-02 charge-transfer filters.
 // See docs/SSI263_NATIVE_IMPLEMENTATION.md for circuit sources and model limits.
 
@@ -176,6 +178,7 @@ void SSI263Synth::SetFunction(uint8_t function)
 	if (function == 0 || function > 3)
 		throw std::invalid_argument("SSI263 function must be 1..3");
 	m_function = function;
+	m_dirty = true;
 }
 
 int SSI263Synth::LiveInflection() const
@@ -218,17 +221,66 @@ void SSI263Synth::Write(uint8_t reg, uint8_t value)
 			m_function = mode;
 		StartPitch();
 	}
+	m_dirty = true;
 }
 
 void SSI263Synth::Advance(uint32_t ticks)
 {
-	while (ticks--)
+	// Max ticks that can be skipped from each m_scanPhase (0..15) before the
+	// next tick would hit an active scan phase (0, 2, 10, or 11).
+	static constexpr int kScanSkip[16] = {
+		1, 0, 7, 6, 5, 4, 3, 2, 1, 0, 0, 4, 3, 2, 1, 0
+	};
+
+	while (ticks)
 	{
+		// When no register/function write is pending (m_dirty == false) and none
+		// of the chip's dividers will fire in the next `step` ticks, Source and
+		// Tract state cannot change, so advance all counters in one step.
+		if (!m_dirty)
+		{
+			int step = std::min({
+				static_cast<int>(std::min<uint32_t>(ticks, 63)),
+				m_control.m_filterLeft - 1,
+				m_source.m_voiceLeft - 1,
+				63 - m_glideSel1,
+				kScanSkip[m_control.m_scanPhase]
+			});
+			if (m_control.m_active && m_control.m_phoneValid)
+			{
+				step = std::min({
+					step,
+					m_control.m_durationLeft - 1,
+					m_control.m_articulationLeft - 1,
+					m_control.m_amplitudeLeft - 1
+				});
+			}
+			if (step > 0)
+			{
+				m_control.m_filterEdge = false;
+				m_control.m_filterLeft -= step;
+				m_control.m_scanPhase += step;
+				if (m_control.m_active && m_control.m_phoneValid)
+				{
+					m_control.m_durationLeft -= step;
+					m_control.m_articulationLeft -= step;
+					m_control.m_amplitudeLeft -= step;
+				}
+				m_glideSel1 += step;
+				m_source.m_voiceLeft -= step;
+				ticks -= static_cast<uint32_t>(step);
+				if (!ticks)
+					break;
+			}
+		}
+
 		// The controller sees the envelope before this edge; source and tract follow.
 		m_control.Tick(m_source.AmplitudeZero());
 		AdvanceGlide();
 		m_source.Tick(m_control, ActiveInflection());
 		m_tract.Process(m_source.m_output);
+		m_dirty = false;
+		--ticks;
 	}
 }
 
